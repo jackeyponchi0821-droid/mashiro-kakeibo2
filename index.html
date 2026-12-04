@@ -56,38 +56,37 @@
 </header>
 
 <main class="container">
-  <!-- 大型立ち絵 ＋ LINE風トークルーム -->
-  <section class="mashiro-stage-card">
-    <div class="mashiro-stage-top">
-      <div class="mashiro-standing-wrap" onclick="petMashiro()" title="タップしてマシロをなでなで♡">
-        <div class="mashiro-standing-img" id="mashiroAvatarDisplay"></div>
+  <!-- LINEトーク風 マシロ会話ルーム -->
+  <section class="line-room-card">
+    <div class="line-room-header">
+      <div class="line-header-left">
+        <span class="line-online-dot"></span>
+        <span class="line-room-title">💖 マシロ</span>
         <span class="mashiro-mood-badge" id="mashiroMoodLabel">にこにこ</span>
-        <span class="mashiro-pet-pill">💕 タップでなでる</span>
+      </div>
+      <span class="mashiro-tap-hint" onclick="petMashiro()">立ち絵タップでなでなで♡</span>
+    </div>
+
+    <div class="line-stage">
+      <div class="mashiro-avatar-wrap" onclick="petMashiro()" title="タップしてマシロをなでなで♡">
+        <div class="mashiro-avatar" id="mashiroAvatarDisplay"></div>
       </div>
 
-      <div class="mashiro-line-box">
-        <div class="mashiro-line-header">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <span class="line-online-dot"></span>
-            <span class="mashiro-name">マシロ ♡</span>
+      <div class="line-chat-log" id="mashiroChatLog">
+        <div class="line-msg-row mashiro">
+          <div class="line-bubble mashiro" id="mashiroSpeech">
+            だいきくん、今日も一日お疲れさまっ♡ ボクがしっかり家計を支えるから、なんでも任せてねっ♪
           </div>
-          <span class="mashiro-tap-hint">専属家計サポーター</span>
+          <span class="line-time">たった今</span>
         </div>
-
-        <div class="mashiro-chat-log" id="mashiroChatLog"></div>
-
-        <div class="mashiro-quick-replies">
-          <button type="button" class="line-reply-chip primary" onclick="sendLineQuickReply('chat')">💬 おしゃべりしよ！</button>
-          <button type="button" class="line-reply-chip" onclick="sendLineQuickReply('pet')">💕 頭なでなで</button>
-          <button type="button" class="line-reply-chip" onclick="sendLineQuickReply('status')">💰 今の残高どう？</button>
-          <button type="button" class="line-reply-chip" onclick="sendLineQuickReply('cheer')">✨ 応援して！</button>
-        </div>
-
-        <form class="mashiro-line-input-row" onsubmit="handleLineTextSubmit(event)">
-          <input type="text" id="mashiroLineInput" class="mashiro-line-input" placeholder="マシロにメッセージを送る…♡" autocomplete="off">
-          <button type="submit" class="mashiro-line-send-btn" title="送信">➤</button>
-        </form>
       </div>
+    </div>
+
+    <div class="line-reply-bar">
+      <button type="button" class="line-reply-chip primary" onclick="sendLineQuickChat('chat')">💬 おしゃべり</button>
+      <button type="button" class="line-reply-chip" onclick="sendLineQuickChat('pet')">💕 頭なでる</button>
+      <button type="button" class="line-reply-chip" onclick="sendLineQuickChat('status')">💰 残高どう？</button>
+      <button type="button" class="line-reply-chip" onclick="sendLineQuickChat('praise')">🌸 褒めて♡</button>
     </div>
   </section>
 
