@@ -39,30 +39,7 @@ function getDefaultMashiroSVG(mood) {
     ? '<circle cx="38" cy="55" r="2.2" fill="#60a5fa"/><circle cx="62" cy="55" r="2.2" fill="#60a5fa"/>'
     : (mood === 'flustered' ? '<path d="M72,36 Q75,42 72,45 Q69,42 72,36" fill="#60a5fa"/>' : '');
 
-  return `
-    <svg viewBox="0 0 100 115" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="hairG_${mood}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#ffffff"/>
-          <stop offset="100%" stop-color="#e9eef7"/>
-        </linearGradient>
-      </defs>
-      <rect width="100" height="115" fill="#fff5f9"/>
-      <path d="M22,52 C20,25 35,14 50,14 C65,14 80,25 78,52 C80,72 74,88 68,92 L32,92 C26,88 20,72 22,52 Z" fill="url(#hairG_${mood})" stroke="#cbd5e1" stroke-width="1.5"/>
-      <path d="M32,90 Q50,84 68,90 L76,115 L24,115 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
-      <ellipse cx="50" cy="54" rx="21" ry="22" fill="#ffe9dc"/>
-      <path d="M29,48 C30,26 42,20 50,20 C58,20 70,26 71,48 C65,37 60,33 56,43 C52,32 48,32 44,43 C40,33 35,37 29,48 Z" fill="url(#hairG_${mood})" stroke="#cbd5e1" stroke-width="1.2"/>
-      <path d="${browMap[mood] || browMap.normal}" stroke="#94a3b8" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-      <ellipse cx="41" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/>
-      <ellipse cx="59" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/>
-      <circle cx="40" cy="49.5" r="1.2" fill="#ffffff"/>
-      <circle cx="58" cy="49.5" r="1.2" fill="#ffffff"/>
-      <ellipse cx="35" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blushOpacity}"/>
-      <ellipse cx="65" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blushOpacity}"/>
-      <path d="${mouthMap[mood] || mouthMap.normal}" stroke="#e06386" stroke-width="1.8" fill="${mood === 'happy' ? '#ff9ebb' : 'none'}" stroke-linecap="round"/>
-      ${extra}
-    </svg>
-  `;
+  return `<svg viewBox="0 0 100 115" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="115" fill="#fff5f9"/><path d="M22,52 C20,25 35,14 50,14 C65,14 80,25 78,52 C80,72 74,88 68,92 L32,92 C26,88 20,72 22,52 Z" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M32,90 Q50,84 68,90 L76,115 L24,115 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/><ellipse cx="50" cy="54" rx="21" ry="22" fill="#ffe9dc"/><path d="M29,48 C30,26 42,20 50,20 C58,20 70,26 71,48 C65,37 60,33 56,43 C52,32 48,32 44,43 C40,33 35,37 29,48 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/><path d="${browMap[mood] || browMap.normal}" stroke="#94a3b8" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="41" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/><ellipse cx="59" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/><circle cx="40" cy="49.5" r="1.2" fill="#ffffff"/><circle cx="58" cy="49.5" r="1.2" fill="#ffffff"/><ellipse cx="35" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blushOpacity}"/><ellipse cx="65" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blushOpacity}"/><path d="${mouthMap[mood] || mouthMap.normal}" stroke="#e06386" stroke-width="1.8" fill="${mood === 'happy' ? '#ff9ebb' : 'none'}" stroke-linecap="round"/>${extra}</svg>`;
 }
 
 function getCurrentTimeStr() {
@@ -77,27 +54,17 @@ function appendLineChat(sender, text) {
   const row = document.createElement('div');
   row.className = `line-msg-row ${sender}`;
   if (sender === 'user') {
-    row.innerHTML = `
-      <span class="line-time">既読<br>${time}</span>
-      <div class="line-bubble user">${escapeHtml(text)}</div>
-    `;
+    row.innerHTML = `<span class="line-time">既読<br>${time}</span><div class="line-bubble user">${escapeHtml(text)}</div>`;
   } else {
-    row.innerHTML = `
-      <div class="line-bubble mashiro">${escapeHtml(text)}</div>
-      <span class="line-time">${time}</span>
-    `;
+    row.innerHTML = `<div class="line-bubble mashiro">${escapeHtml(text)}</div><span class="line-time">${time}</span>`;
   }
   log.appendChild(row);
-  while (log.children.length > 14) {
-    log.removeChild(log.firstChild);
-  }
+  while (log.children.length > 14) log.removeChild(log.firstChild);
   log.scrollTop = log.scrollHeight;
 }
 
 function setMashiroMoodAndSpeech(mood, speechText, options = {}) {
-  if (options.forceLockMs) {
-    moodLockUntil = Date.now() + options.forceLockMs;
-  }
+  if (options.forceLockMs) moodLockUntil = Date.now() + options.forceLockMs;
   const validMood = MOOD_META[mood] ? mood : 'normal';
   currentMood = validMood;
 
@@ -109,11 +76,7 @@ function setMashiroMoodAndSpeech(mood, speechText, options = {}) {
     const customImg = (typeof appData !== 'undefined' && appData && appData.images)
       ? (appData.images[validMood] || appData.images.normal)
       : '';
-    if (customImg) {
-      avatarEl.innerHTML = `<img src="${customImg}" alt="マシロ">`;
-    } else {
-      avatarEl.innerHTML = getDefaultMashiroSVG(validMood);
-    }
+    avatarEl.innerHTML = customImg ? `<img src="${customImg}" alt="マシロ">` : getDefaultMashiroSVG(validMood);
   }
 
   if (speechText) {
@@ -127,9 +90,7 @@ function setMashiroMoodAndSpeech(mood, speechText, options = {}) {
 }
 
 function updateMashiroMoodByMetrics(m) {
-  if (!m) return;
-  if (Date.now() < moodLockUntil) return;
-
+  if (!m || Date.now() < moodLockUntil) return;
   const hour = new Date().getHours();
   let greeting = '今日も一日お疲れさまっ♡ ボクがしっかり家計を支えるから、なんでも任せてねっ♪';
   if (hour >= 5 && hour < 11) greeting = 'おはようっ、だいきくん♡ 今日も無理しすぎないで、一緒に楽しくいこうねっ♪';
@@ -153,8 +114,7 @@ function petMashiro() {
     'きゃっ♡ もうっ、不意打ちはずるいよぉ〜…えへへ、だいきくんに撫でられると疲れが全部飛んじゃう♪',
     'うぅ…照れちゃうけど、だいきくんにならいくらでも甘えちゃうんだからっ…♡'
   ];
-  const line = lines[Math.floor(Math.random() * lines.length)];
-  setMashiroMoodAndSpeech('shy', line, { forceLockMs: 60000 });
+  setMashiroMoodAndSpeech('shy', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
 }
 
 function sendLineQuickChat(type) {
@@ -164,7 +124,6 @@ function sendLineQuickChat(type) {
     petMashiro();
     return;
   }
-
   if (type === 'praise') {
     appendLineChat('user', 'マシロ、いつも家計管理ありがとう！すごいね♡');
     const lines = [
@@ -175,7 +134,6 @@ function sendLineQuickChat(type) {
     setMashiroMoodAndSpeech('smug', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
     return;
   }
-
   if (type === 'waste') {
     appendLineChat('user', 'マシロ…ちょっと浪費しちゃったかも…💦');
     const lines = [
@@ -186,7 +144,6 @@ function sendLineQuickChat(type) {
     setMashiroMoodAndSpeech('flustered', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
     return;
   }
-
   if (type === 'love') {
     appendLineChat('user', 'マシロ、いつも大好きだよっ♡');
     const lines = [
@@ -197,7 +154,6 @@ function sendLineQuickChat(type) {
     setMashiroMoodAndSpeech('love', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
     return;
   }
-
   if (type === 'saved') {
     appendLineChat('user', '今日は無駄遣いせずに節約できたよっ！');
     const lines = [
@@ -208,7 +164,6 @@ function sendLineQuickChat(type) {
     setMashiroMoodAndSpeech('happy', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
     return;
   }
-
   if (type === 'comfort') {
     appendLineChat('user', 'ちょっと疲れちゃった…慰めて…');
     const lines = [
@@ -219,7 +174,6 @@ function sendLineQuickChat(type) {
     setMashiroMoodAndSpeech('sad', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
     return;
   }
-
   if (type === 'cry') {
     appendLineChat('user', 'マシロ、泣かないで？');
     const lines = [
@@ -230,14 +184,12 @@ function sendLineQuickChat(type) {
     setMashiroMoodAndSpeech('cry', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
     return;
   }
-
   if (type === 'status') {
     appendLineChat('user', '今の残高と予算どうなってる？');
     const msg = `今の残り使えるお金は ${fmtYen(m.remainingTotal)}（1日あたり目安 ${fmtYen(m.dailyAllowance)}）で、楽天ペイ実質残高は ${fmtYen(m.rakutenBalance)} だよっ♪ ノーマネーデーも ${m.noSpendDays}日達成中！`;
     setMashiroMoodAndSpeech(m.remainingTotal >= 0 ? 'happy' : 'flustered', msg, { forceLockMs: 60000 });
     return;
   }
-
   appendLineChat('user', 'マシロ、ちょっとおしゃべりしよ♪');
   const chats = [
     ['normal', 'うんっ、喜んでっ♡ 今日はどんなことがあったの？ボクに何でも聞かせてねっ♪'],
