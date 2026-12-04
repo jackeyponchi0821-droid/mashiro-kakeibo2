@@ -51,7 +51,7 @@ function setMashiroMoodAndSpeech(mood, text, options = {}) {
 
   const avatar = document.getElementById('mashiroAvatarDisplay');
   if (avatar) {
-    const imgSrc = appData.images && appData.images[safeMood];
+    const imgSrc = (typeof appData !== 'undefined' && appData.images) ? appData.images[safeMood] : '';
     if (imgSrc) {
       avatar.innerHTML = `<img src="${imgSrc}" alt="マシロ" style="width:100%;height:100%;object-fit:cover;">`;
     } else if (typeof getDefaultMashiroSVG === 'function') {
@@ -67,6 +67,10 @@ function setMashiroMoodAndSpeech(mood, text, options = {}) {
     } else {
       appendLineChatMessage('mashiro', text);
     }
+  }
+
+  if (typeof renderMoodSelectorBar === 'function') {
+    renderMoodSelectorBar();
   }
 }
 
@@ -116,8 +120,8 @@ function triggerExactMood(mood) {
 
 function updateMashiroMoodByMetrics(m) {
   if (!m) return;
-  const foodSpent = m.varByCat['食費、日用品'] || 0;
-  const foodBudget = m.variableBudgets['食費、日用品'] || 35000;
+  const foodSpent = (m.varByCat && m.varByCat['食費、日用品']) || 0;
+  const foodBudget = (m.variableBudgets && m.variableBudgets['食費、日用品']) || 35000;
   const foodRatio = foodBudget > 0 ? foodSpent / foodBudget : 0;
 
   if (m.rakutenBalance < 0 || m.varSpentConfirmed > m.varBudgetTotal) {
@@ -193,6 +197,3 @@ function petMashiro(fromChat = false) {
   const pick = lines[Math.floor(Math.random() * lines.length)];
   setMashiroMoodAndSpeech(pick.mood, pick.text);
 }
-```[span_1](start_span)[span_1](end_span)
-
-まずはここまで反映できたら教えてねっ。次（2つ目）に進むよ〜♡
