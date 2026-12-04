@@ -156,9 +156,9 @@ function renderHomeKPIs(m) {
     </div>
 
     <div class="kpi-box tappable" onclick="openExpenseBreakdownModal()">
-      <div class="kpi-label">🧾 今月の支出合計 ▸</div>
-      <div class="kpi-value">${fmtYen(m.totalExpenseProjected)}</div>
-      <div class="kpi-sub">確定済 ${fmtYen(m.totalExpenseConfirmed)}（タップで内訳）</div>
+      <div class="kpi-label">🧾 今月の支出（確定済）▸</div>
+      <div class="kpi-value">${fmtYen(m.totalExpenseConfirmed)}</div>
+      <div class="kpi-sub">見込合計 ${fmtYen(m.totalExpenseProjected)}（タップで詳細）</div>
     </div>
 
     <div class="kpi-box tappable" onclick="openCreditCardDetailModal()">
@@ -993,27 +993,72 @@ function saveVariableBudgets() {
 
 function openExpenseBreakdownModal() {
   const m = calcMonthMetrics();
+  const paidFixed = m.fixedCosts.filter(f => f.paid);
+  const unpaidFixed = m.fixedCosts.filter(f => !f.paid);
+  const projectedOnly = Math.max(0, m.totalExpenseProjected - m.totalExpenseConfirmed);
+
+  const confirmedByCat = {};
+  MAIN_CATEGORIES.forEach(c => { confirmedByCat[c] = 0; });
+  m.transactions.forEach(t => {
+    if (Array.isArray(t.items) && t.items.length > 0) {
+      t.items.forEach(it => {
+        const c = MAIN_CATEGORIES.includes(it.category) ? it.category : t.category;
+        confirmedByCat[c] = (confirmedByCat[c] || 0) + (Number(it.price) || 0);
+      });
+    } else {
+      const c = MAIN_CATEGORIES.includes(t.category) ? t.category : 'その他';
+      confirmedByCat[c] = (confirmedByCat[c] || 0) + (Number(t.amount) || 0);
+    }
+  });
+
   document.getElementById('expenseBreakdownContent').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+      <div style="background:var(--pink-50);border:1.5px solid var(--pink-200);border-radius:14px;padding:10px;">
+        <div style="font-size:11px;font-weight:800;color:var(--pink-600);">✅ 確定済の支出合計</div>
+        <div style="font-size:18px;font-weight:800;color:var(--pink-600);margin-top:2px;">${fmtYen(m.totalExpenseConfirmed)}</div>
+      </div>
+      <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:10px;">
+        <div style="font-size:11px;font-weight:800;color:var(--text-sub);">📅 見込合計（予定込）</div>
+        <div style="font-size:16px;font-weight:800;color:var(--text);margin-top:2px;">${fmtYen(m.totalExpenseProjected)}</div>
+        <div style="font-size:10px;color:var(--text-sub);">うち今後予定 ＋${fmtYen(projectedOnly)}</div>
+      </div>
+    </div>
+
     <div class="breakdown-section">
-      <div class="breakdown-sec-head"><span>🏠 固定費（実績・見込）</span><span>${fmtYen(m.fixedEffectiveTotal)}</span></div>
-      ${m.fixedCosts.map(f => `
+      <div class="breakdown-sec-head"><span>✅ 確定済：固定費（支払済 ${paidFixed.length}件）</span><span>${fmtYen(m.fixedPaidTotal)}</span></div>
+      ${paidFixed.length === 0 ? '<div style="font-size:12px;color:var(--text-sub);">まだ支払済チェックの固定費はないよっ</div>' : paidFixed.map(f => `
         <div class="breakdown-row">
-          <span>${f.paid ? '✅' : '⏳'} ${escapeHtml(f.name)}</span>
+          <span>✅ ${escapeHtml(f.name)}</span>
           <b>${fmtYen(getFixedEffectiveAmount(f))}</b>
         </div>
       `).join('')}
     </div>
+
     <div class="breakdown-section">
-      <div class="breakdown-sec-head"><span>🛒 変動費（ジャンル別・予定込）</span><span>${fmtYen(m.varSpentProjected)}</span></div>
+      <div class="breakdown-sec-head"><span>✅ 確定済：変動費（ジャンル別）</span><span>${fmtYen(m.varSpentConfirmed)}</span></div>
       ${MAIN_CATEGORIES.map(c => `
         <div class="breakdown-row">
           <span>${escapeHtml(c)}</span>
-          <b>${fmtYen(m.varByCat[c] || 0)}</b>
+          <b>${fmtYen(confirmedByCat[c] || 0)}</b>
         </div>
       `).join('')}
     </div>
-    <div style="text-align:right;font-size:16px;font-weight:800;color:var(--pink-600);">
-      合計支出（見込）：${fmtYen(m.totalExpenseProjected)}
+
+    <div class="breakdown-section">
+      <div class="breakdown-sec-head"><span>⏳ 今後の見込予定（未払固定費＋サブスク）</span><span>${fmtYen(projectedOnly)}</span></div>
+      ${unpaidFixed.length === 0 && m.upcomingSubs.length === 0 ? '<div style="font-size:12px;color:var(--mint);font-weight:700;">✨ 今後の未払い予定はすべて完了しているよっ♪</div>' : ''}
+      ${unpaidFixed.map(f => `
+        <div class="breakdown-row">
+          <span>🏠 ${escapeHtml(f.name)}（未払固定費）</span>
+          <b>${fmtYen(getFixedEffectiveAmount(f))}</b>
+        </div>
+      `).join('')}
+      ${m.upcomingSubs.map(s => `
+        <div class="breakdown-row">
+          <span>📅 毎月${s.day}日 ${escapeHtml(s.name)}</span>
+          <b>${fmtYen(s.amount)}</b>
+        </div>
+      `).join('')}
     </div>
   `;
   document.getElementById('expenseBreakdownModal').classList.add('show');
