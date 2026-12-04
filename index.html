@@ -306,6 +306,7 @@
   <section id="tab-analytics" class="tab-page">
     <div class="sub-pills">
       <button class="sub-pill active" id="an-pill-charts" onclick="switchAnalyticsView('charts')">📈 内訳グラフ＆推移</button>
+      <button class="sub-pill" id="an-pill-calendar" onclick="switchAnalyticsView('calendar')">📅 カレンダー</button>
       <button class="sub-pill" id="an-pill-trend" onclick="switchAnalyticsView('trend')">📊 月別比較・通信簿</button>
       <button class="sub-pill" id="an-pill-card" onclick="switchAnalyticsView('card')">💳 クレカ明細照合</button>
       <button class="sub-pill" id="an-pill-stores" onclick="switchAnalyticsView('stores')">🏪 お店別ランキング</button>
@@ -335,6 +336,25 @@
           </div>
           <div id="noSpendSummary" style="margin-top:8px;font-size:12px;color:var(--pink-600);font-weight:700;"></div>
         </div>
+      </div>
+    </div>
+
+    <div id="analyticsCalendar" style="display:none;">
+      <div class="card">
+        <h2 class="card-title">
+          <span>📅 支出＆ノーマネーデーカレンダー</span>
+          <span id="calNoSpendBadge" class="badge mint">🌸 0日達成</span>
+        </h2>
+        <div style="font-size:11.5px;color:var(--text-sub);margin-bottom:10px;line-height:1.5;">
+          支出がなかった日（今日まで）に <b>🌸 スタンプ</b> がつくよっ♪ 日付をタップするとその日の明細が見られるよ♡
+        </div>
+        <div class="cal-weekdays">
+          <span style="color:var(--red);">日</span>
+          <span>月</span><span>火</span><span>水</span><span>木</span><span>金</span>
+          <span style="color:var(--blue);">土</span>
+        </div>
+        <div id="expenseCalendarGrid" class="cal-grid"></div>
+        <div id="calendarDayDetailBox" style="margin-top:12px;"></div>
       </div>
     </div>
 
