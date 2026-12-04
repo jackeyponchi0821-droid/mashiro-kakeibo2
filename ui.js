@@ -1005,7 +1005,7 @@ function saveVariableBudgets() {
 
 function setExpenseBreakdownTab(tab) {
   expenseBreakdownTab = tab;
-  renderExpenseBreakdownModal(true);
+  openExpenseBreakdownModal(true);
 }
 
 function openExpenseBreakdownModal(keepOpen = false) {
