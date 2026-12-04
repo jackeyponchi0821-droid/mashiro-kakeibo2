@@ -104,154 +104,251 @@ body {
   padding: 12px 14px;
 }
 
-/* ===== マシロ大型立ち絵＆会話ウィンドウ ===== */
-.mashiro-card {
-  background: linear-gradient(135deg, #ffffff 0%, #fff0f6 65%, #ffe4f0 100%);
-  border: 2px solid var(--pink-200);
+/* ===== LINEトーク風 マシロ大型立ち絵＆チャットルーム ===== */
+.line-room-card {
+  background: #ffffff;
+  border: 2px solid var(--pink-300);
   border-radius: 24px;
-  padding: 14px;
-  box-shadow: var(--shadow);
-  display: flex;
-  align-items: stretch;
-  gap: 14px;
+  box-shadow: 0 8px 26px rgba(242, 68, 139, 0.15);
   margin-bottom: 14px;
-  position: relative;
   overflow: hidden;
 }
 
-.mashiro-avatar-wrap {
-  flex-shrink: 0;
-  width: 118px;
-  height: 152px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #ffd1e3, #ff9ec5);
-  padding: 3px;
-  box-shadow: 0 5px 15px rgba(242, 68, 139, 0.24);
-  cursor: pointer;
-  position: relative;
-  transition: transform 0.18s ease;
-}
-.mashiro-avatar-wrap:active { transform: scale(0.95); }
-
-.mashiro-avatar {
-  width: 100%;
-  height: 100%;
-  border-radius: 17px;
-  object-fit: cover;
-  background: #fff;
+.line-room-header {
+  background: linear-gradient(90deg, #ff69a5 0%, #f2448b 100%);
+  color: #fff;
+  padding: 9px 14px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.mashiro-mood-badge {
-  position: absolute;
-  bottom: 5px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  background: rgba(242, 68, 139, 0.94);
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 800;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1.5px solid #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-}
-
-.mashiro-speech-box {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
   justify-content: space-between;
   gap: 8px;
 }
 
-.mashiro-name-row {
+.line-header-left {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  gap: 7px;
 }
 
-.mashiro-name {
-  font-size: 12.5px;
+.line-online-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.line-room-title {
+  font-size: 14.5px;
   font-weight: 800;
-  color: var(--pink-600);
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  letter-spacing: 0.2px;
+}
+
+.mashiro-mood-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
 }
 
 .mashiro-tap-hint {
-  font-size: 10px;
-  color: var(--text-sub);
-  background: rgba(255,255,255,0.85);
-  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--pink-600);
+  background: rgba(255, 255, 255, 0.94);
+  padding: 3px 9px;
   border-radius: 999px;
+  cursor: pointer;
   white-space: nowrap;
 }
 
-.mashiro-bubble {
-  flex: 1;
-  background: #ffffff;
-  border: 1.5px solid var(--pink-200);
-  border-radius: 16px;
-  padding: 11px 13px;
-  font-size: 13.8px;
-  line-height: 1.6;
-  color: var(--text);
-  font-weight: 500;
+.line-stage {
+  display: flex;
+  align-items: stretch;
+  background: linear-gradient(180deg, #ffe9f2 0%, #fff4f8 100%);
+  min-height: 215px;
+}
+
+.mashiro-avatar-wrap {
+  flex-shrink: 0;
+  width: 142px;
+  height: 215px;
+  padding: 8px 0 8px 8px;
+  cursor: pointer;
   position: relative;
+  transition: transform 0.16s ease;
+}
+.mashiro-avatar-wrap:active { transform: scale(0.96); }
+
+.mashiro-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  background: #fff;
+  border: 2px solid var(--pink-200);
+  box-shadow: 0 4px 14px rgba(242, 68, 139, 0.18);
   display: flex;
   align-items: center;
-  min-height: 82px;
-  box-shadow: inset 0 1px 4px rgba(242, 68, 139, 0.05);
+  justify-content: center;
+  overflow: hidden;
 }
 
-.mashiro-action-row {
+.line-chat-log {
+  flex: 1;
+  min-width: 0;
+  max-height: 215px;
+  overflow-y: auto;
+  padding: 10px 11px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scroll-behavior: smooth;
+}
+.line-chat-log::-webkit-scrollbar {
+  width: 4px;
+}
+.line-chat-log::-webkit-scrollbar-thumb {
+  background: var(--pink-300);
+  border-radius: 999px;
+}
+
+.line-msg-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  animation: popMsg 0.2s ease;
+}
+@keyframes popMsg {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.line-msg-row.mashiro {
+  justify-content: flex-start;
+}
+
+.line-msg-row.user {
+  justify-content: flex-end;
+}
+
+.line-bubble {
+  max-width: 86%;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  font-weight: 500;
+  position: relative;
+  word-break: break-word;
+  box-shadow: 0 2px 8px rgba(59, 40, 50, 0.06);
+}
+
+.line-bubble.mashiro {
+  background: #ffffff;
+  color: var(--text);
+  border: 1.5px solid var(--pink-200);
+  border-radius: 4px 18px 18px 18px;
+}
+.line-bubble.mashiro::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -7px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid #ffffff;
+  border-left: 8px solid transparent;
+}
+
+.line-bubble.user {
+  background: linear-gradient(135deg, #ff7eb3, #f2448b);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 18px 4px 18px 18px;
+}
+.line-bubble.user::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -7px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid #f2448b;
+  border-right: 8px solid transparent;
+}
+
+.line-meta-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: var(--text-sub);
+  flex-shrink: 0;
+}
+
+.line-read-mark {
+  color: var(--pink-500);
+  font-weight: 800;
+}
+
+.line-time {
+  font-size: 9.5px;
+  color: var(--text-sub);
+  flex-shrink: 0;
+}
+
+.line-reply-bar {
+  background: #ffffff;
+  border-top: 1.5px solid var(--pink-100);
+  padding: 8px 10px;
   display: flex;
   gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.line-reply-bar::-webkit-scrollbar { display: none; }
 
-.mashiro-talk-btn {
-  flex: 1;
+.line-reply-chip {
+  flex-shrink: 0;
+  background: var(--pink-50);
   border: 1.5px solid var(--pink-200);
-  background: #fff;
   color: var(--pink-600);
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 800;
-  padding: 6px 8px;
+  padding: 6px 11px;
   border-radius: 999px;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
   transition: transform 0.12s ease, background 0.15s ease;
 }
-.mashiro-talk-btn.primary {
-  background: linear-gradient(135deg, #ff7eb3, #f2448b);
+.line-reply-chip.primary {
+  background: linear-gradient(135deg, #ff69a5, #f2448b);
   border-color: var(--pink-500);
   color: #fff;
   box-shadow: 0 3px 10px rgba(242, 68, 139, 0.22);
 }
-.mashiro-talk-btn:active {
-  transform: scale(0.95);
+.line-reply-chip:active {
+  transform: scale(0.94);
 }
 
 @media (min-width: 640px) {
-  .mashiro-avatar-wrap {
-    width: 140px;
-    height: 176px;
+  .line-stage {
+    min-height: 250px;
   }
-  .mashiro-bubble {
+  .mashiro-avatar-wrap {
+    width: 175px;
+    height: 250px;
+  }
+  .line-chat-log {
+    max-height: 250px;
+    padding: 12px 16px;
+  }
+  .line-bubble {
     font-size: 14.5px;
-    padding: 13px 16px;
+    padding: 10px 14px;
   }
 }
 
@@ -736,8 +833,8 @@ canvas { max-width: 100%; display: block; }
   background: var(--pink-50);
 }
 .img-slot-preview {
-  width: 68px;
-  height: 84px;
+  width: 74px;
+  height: 104px;
   border-radius: 12px;
   margin: 0 auto 6px;
   background: #fff;
