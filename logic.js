@@ -83,6 +83,9 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const fixedPaidTotal = m.fixedCosts.filter(f => f.paid).reduce((s, f) => s + getFixedEffectiveAmount(f), 0);
   const fixedUnpaidTotal = m.fixedCosts.filter(f => !f.paid).reduce((s, f) => s + getFixedEffectiveAmount(f), 0);
 
+  const rentItem = (m.fixedCosts || []).find(f => f.id === 'f1' || f.id === 'f_rent' || String(f.name || '').includes('家賃'));
+  const rentAmount = rentItem ? getFixedEffectiveAmount(rentItem) : 55000;
+
   const varByCat = {};
   MAIN_CATEGORIES.forEach(c => varByCat[c] = 0);
 
@@ -133,14 +136,15 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const varSpentProjected = varSpentConfirmed + scheduledSubsUnpaidTotal;
   const varBudgetTotal = Object.values(m.variableBudgets).reduce((s, v) => s + (Number(v) || 0), 0);
 
-  const rakutenTargetPool = Number(m.rakutenTargetPool) || 0;
+  // 楽天ペイ：毎月35,000円になるようにチャージ
+  const rakutenTargetPool = Number(m.rakutenTargetPool) || 35000;
   const rakutenCarryover = Number(m.rakutenCarryover) || 0;
-  const rakutenCharge = Number(m.rakutenCharge) || 0;
+  const rakutenCharge = Number(m.rakutenCharge) || 35000;
   const rakutenAvailable = rakutenCarryover + rakutenCharge;
   const rakutenSpentConfirmed = byPay['楽天ペイ'] - subs.filter(s => !s.paid && s.payment === '楽天ペイ').reduce((a, b) => a + (Number(b.amount) || 0), 0);
   const rakutenBalance = rakutenAvailable - rakutenSpentConfirmed;
 
-  // クレカ利用額に楽天ペイの今月チャージ額を自動合算
+  // クレカ請求見込：チャージした35,000円をクレカで払う分＋クレカ利用分
   const creditTxConfirmed = byPay['クレジット'] - subs.filter(s => !s.paid && s.payment === 'クレジット').reduce((a, b) => a + (Number(b.amount) || 0), 0);
   const creditConfirmed = creditTxConfirmed + rakutenCharge;
   const creditProjected = byPay['クレジット'] + rakutenCharge;
@@ -148,9 +152,9 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const totalExpenseConfirmed = fixedPaidTotal + varSpentConfirmed;
   const totalExpenseProjected = fixedEffectiveTotal + varSpentProjected;
 
-  // 「残り使えるお金」は賞与を除いた通常収入ベースで算出
-  const remainingTotal = regularIncomeTotal - savingsTotal - totalExpenseProjected;
-  const remainingWithBonus = incomeTotal - savingsTotal - totalExpenseProjected;
+  // 残り使えるお金：通常収入から、家賃（初期55,000円）＋クレカ使用量（初期35,000円）を引く
+  const remainingTotal = regularIncomeTotal - (rentAmount + creditProjected);
+  const remainingWithBonus = incomeTotal - (rentAmount + creditProjected);
 
   const daysInMonth = new Date(curY, curM, 0).getDate();
   const elapsedDays = isCurrentRealMonth ? Math.min(todayDay, daysInMonth) : daysInMonth;
@@ -172,6 +176,7 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
     regularIncomeTotal,
     incomeTotal,
     savingsTotal,
+    rentAmount,
     fixedBudgetTotal,
     fixedEffectiveTotal,
     fixedPaidTotal,
@@ -635,8 +640,8 @@ function ensureMonthExists(monthKey) {
   const suggestedCharge = Math.max(0, targetPool - carry);
 
   appData.months[monthKey] = {
-    income: prev ? { ...prev.income, bonus: 0 } : { salary: 200000, bonus: 0, other: 0 },
-    savings: prev ? { ...prev.savings } : { kiyo: 100000, nisa: 0 },
+    income: prev ? { ...prev.income, bonus: 0 } : { salary: 200140, bonus: 0, other: 0 },
+    savings: prev ? { ...prev.savings } : { kiyo: 119138, nisa: 0 },
     rakutenTargetPool: targetPool,
     rakutenCarryover: carry,
     rakutenCharge: suggestedCharge,
@@ -692,13 +697,14 @@ function buildSheetRows(type) {
       ['通常収入合計（賞与除く）', m.regularIncomeTotal],
       ['賞与（別枠）', m.bonusAmount],
       ['貯蓄合計', m.savingsTotal],
+      ['家賃（基準額）', m.rentAmount],
       ['固定費合計（実績・見込）', m.fixedEffectiveTotal],
       ['変動費予算合計', m.varBudgetTotal],
       ['変動費支出合計（確定）', m.varSpentConfirmed],
       ['変動費支出合計（予定込）', m.varSpentProjected],
       ['楽天ペイ残高', m.rakutenBalance],
       ['クレカ使用額（楽天チャージ・予定込）', m.creditProjected],
-      ['残り使えるお金（通常収入ベース）', m.remainingTotal],
+      ['残り使えるお金（通常収入−家賃−クレカ使用量）', m.remainingTotal],
       ['', ''],
       ['ジャンル別内訳', '予算', '支出（予定込）', '残り']
     ];
