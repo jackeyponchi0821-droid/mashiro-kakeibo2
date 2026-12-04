@@ -67,16 +67,9 @@ const MOOD_META = {
   normal: { label: 'にこにこ', slotName: '🌸 通常・にこにこ' },
   happy:  { label: 'キラキラ', slotName: '😆 節約達成・キラキラ' },
   shy:    { label: 'てれてれ', slotName: '😳 照れ・ほめられ' },
-  love:   { label: 'らぶらぶ', slotName: '💖 ご褒美・らぶらぶ' },
-  proud:  { label: 'ドヤ顔',   slotName: '😏 得意げ・ドヤ顔' },
-  panic:  { label: 'おろおろ', slotName: '💦 あわあわ・おろおろ' },
-  worried:{ label: 'しょんぼり', slotName: '😟 心配・しょんぼり' },
-  cry:    { label: '泣きそう', slotName: '🥺 うるうる・泣きそう' }
+  worried:{ label: 'おろおろ', slotName: '🥺 予算ピンチ・おろおろ' },
+  love:   { label: 'らぶらぶ', slotName: '💖 ご褒美・らぶらぶ' }
 };
-
-function getEmptyImagesMap() {
-  return { normal: '', happy: '', shy: '', love: '', proud: '', panic: '', worried: '', cry: '' };
-}
 
 function getDefaultCardAliases() {
   return [
@@ -146,38 +139,20 @@ function getDefaultCardAliases() {
 }
 
 function getDefaultMashiroSVG(mood = 'normal') {
-  const blush = (mood === 'shy' || mood === 'love' || mood === 'cry') ? '#ff7eb3' : '#ffb3d1';
-
-  let mouth = '<path d="M44 59 Q50 64 56 59" stroke="#d62872" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
-  if (mood === 'worried' || mood === 'cry') {
-    mouth = '<path d="M44 63 Q50 58 56 63" stroke="#d62872" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
-  } else if (mood === 'panic') {
-    mouth = '<ellipse cx="50" cy="61" rx="4.5" ry="3.5" fill="#ff69a5" stroke="#d62872" stroke-width="1.5"/>';
-  } else if (mood === 'proud') {
-    mouth = '<path d="M43 59 Q50 65 58 57" stroke="#d62872" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
-  } else if (mood === 'happy' || mood === 'love') {
-    mouth = '<path d="M42 58 Q50 68 58 58 Z" fill="#ff69a5"/>';
-  }
-
-  let eyes = '<circle cx="38" cy="47" r="4.2" fill="#3b2832"/><circle cx="39.5" cy="45.5" r="1.4" fill="#fff"/><circle cx="62" cy="47" r="4.2" fill="#3b2832"/><circle cx="63.5" cy="45.5" r="1.4" fill="#fff"/>';
-  if (mood === 'happy' || mood === 'proud') {
-    eyes = '<path d="M33 47 Q38 41 43 47" stroke="#3b2832" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M57 47 Q62 41 67 47" stroke="#3b2832" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
-    if (mood === 'proud') {
-      eyes += '<path d="M32 39 L43 42" stroke="#3b2832" stroke-width="2.2" stroke-linecap="round"/><path d="M68 39 L57 42" stroke="#3b2832" stroke-width="2.2" stroke-linecap="round"/>';
-    }
-  } else if (mood === 'worried') {
-    eyes = '<circle cx="38" cy="47" r="4" fill="#3b2832"/><circle cx="62" cy="47" r="4" fill="#3b2832"/><path d="M32 39 L42 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M68 39 L58 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/>';
-  } else if (mood === 'panic') {
-    eyes = '<circle cx="38" cy="47" r="4.6" fill="#fff" stroke="#3b2832" stroke-width="2"/><circle cx="38" cy="47" r="2" fill="#3b2832"/><circle cx="62" cy="47" r="4.6" fill="#fff" stroke="#3b2832" stroke-width="2"/><circle cx="62" cy="47" r="2" fill="#3b2832"/><path d="M31 38 L42 41" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M69 38 L58 41" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/>';
-  } else if (mood === 'cry') {
-    eyes = '<circle cx="38" cy="47" r="4.4" fill="#3b2832"/><circle cx="39.5" cy="45" r="1.6" fill="#fff"/><circle cx="36.5" cy="49" r="1.2" fill="#93c5fd"/><circle cx="62" cy="47" r="4.4" fill="#3b2832"/><circle cx="63.5" cy="45" r="1.6" fill="#fff"/><circle cx="60.5" cy="49" r="1.2" fill="#93c5fd"/><path d="M32 39 L42 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M68 39 L58 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M33 51 Q31 57 33 61" stroke="#60a5fa" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M67 51 Q69 57 67 61" stroke="#60a5fa" stroke-width="2.2" fill="none" stroke-linecap="round"/>';
-  }
-
-  let badge = '<text x="72" y="28" font-size="14">🎀</text>';
-  if (mood === 'love') badge = '<text x="72" y="28" font-size="16">💖</text>';
-  else if (mood === 'proud') badge = '<text x="72" y="28" font-size="16">✨</text>';
-  else if (mood === 'panic') badge = '<text x="72" y="28" font-size="16">💦</text>';
-  else if (mood === 'cry') badge = '<text x="72" y="28" font-size="15">💧</text>';
+  const blush = (mood === 'shy' || mood === 'love') ? '#ff7eb3' : '#ffb3d1';
+  const mouth = mood === 'worried'
+    ? '<path d="M44 63 Q50 58 56 63" stroke="#d62872" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+    : (mood === 'happy' || mood === 'love')
+    ? '<path d="M42 58 Q50 68 58 58 Z" fill="#ff69a5"/>'
+    : '<path d="M44 59 Q50 64 56 59" stroke="#d62872" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+  const eyes = mood === 'happy'
+    ? '<path d="M33 47 Q38 41 43 47" stroke="#3b2832" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M57 47 Q62 41 67 47" stroke="#3b2832" stroke-width="2.8" fill="none" stroke-linecap="round"/>'
+    : mood === 'worried'
+    ? '<circle cx="38" cy="47" r="4" fill="#3b2832"/><circle cx="62" cy="47" r="4" fill="#3b2832"/><path d="M32 39 L42 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M68 39 L58 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/>'
+    : '<circle cx="38" cy="47" r="4.2" fill="#3b2832"/><circle cx="39.5" cy="45.5" r="1.4" fill="#fff"/><circle cx="62" cy="47" r="4.2" fill="#3b2832"/><circle cx="63.5" cy="45.5" r="1.4" fill="#fff"/>';
+  const heart = mood === 'love'
+    ? '<text x="72" y="28" font-size="16">💖</text>'
+    : '<text x="72" y="28" font-size="14">🎀</text>';
 
   return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
     <rect width="100" height="100" fill="#fff0f6"/>
@@ -188,7 +163,7 @@ function getDefaultMashiroSVG(mood = 'normal') {
     <ellipse cx="67" cy="54" rx="4.5" ry="2.5" fill="${blush}" opacity="0.65"/>
     ${eyes}
     ${mouth}
-    ${badge}
+    ${heart}
   </svg>`;
 }
 
@@ -216,7 +191,7 @@ function getInitialData() {
   return {
     currentMonth: '2026-12',
     passcode: '',
-    images: getEmptyImagesMap(),
+    images: { normal: '', happy: '', shy: '', worried: '', love: '' },
     itemMemos: {},
     cardAliases: getDefaultCardAliases(),
     routines: getDefaultRoutines(),
@@ -307,7 +282,7 @@ function loadData() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.months) {
-        parsed.images = { ...getEmptyImagesMap(), ...(parsed.images || {}) };
+        if (!parsed.images) parsed.images = { normal: '', happy: '', shy: '', worried: '', love: '' };
         if (!Array.isArray(parsed.cardAliases)) {
           parsed.cardAliases = getDefaultCardAliases();
         }
