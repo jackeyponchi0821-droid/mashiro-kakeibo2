@@ -64,14 +64,14 @@ const CATEGORY_HIERARCHY = [
 const MAIN_CATEGORIES = ['食費、日用品', 'サブスク', '娯楽等', '雑費', 'ガソリン'];
 
 const MOOD_META = {
-  normal: { label: 'にこにこ', slotName: '🌸 通常・にこにこ' },
-  happy:  { label: 'キラキラ', slotName: '😆 節約達成・キラキラ' },
-  shy:    { label: 'てれてれ', slotName: '😳 照れ・ほめられ' },
-  love:   { label: 'らぶらぶ', slotName: '💖 ご褒美・らぶらぶ' },
-  proud:  { label: 'ドヤ顔',   slotName: '😏 得意げ・ドヤ顔' },
-  panic:  { label: 'おろおろ', slotName: '💦 あわあわ・おろおろ' },
-  worried:{ label: 'しょんぼり', slotName: '😟 心配・しょんぼり' },
-  cry:    { label: '泣きそう', slotName: '🥺 うるうる・泣きそう' }
+  normal:  { label: 'おつかれさま', slotName: '🌸 通常・にこにこ' },
+  happy:   { label: 'いいこいいこ', slotName: '😆 節約達成・キラキラ' },
+  shy:     { label: 'ぎゅー',       slotName: '😳 照れ・ほめられ' },
+  love:    { label: 'ちゅ',         slotName: '💖 ご褒美・らぶらぶ' },
+  proud:   { label: '頭なでなで',   slotName: '😏 得意げ・ドヤ顔' },
+  panic:   { label: '浪費しちゃった', slotName: '💦 あわあわ・おろおろ' },
+  worried: { label: 'どうしたの？', slotName: '😟 心配・しょんぼり' },
+  cry:     { label: '慰めて',       slotName: '🥺 うるうる・泣きそう' }
 };
 
 function getEmptyImagesMap() {
@@ -294,12 +294,15 @@ function getInitialData() {
   };
 }
 
-let appData = loadData();
-let currentMood = 'normal';
-let pinBuffer = '';
-let showAllRecentTx = false;
-let expandedTxIds = new Set();
-let editingRoutineId = null;
+function saveData(dataObj = appData) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataObj));
+  } catch (e) {
+    if (typeof showToast === 'function') {
+      showToast('⚠️ 保存容量がいっぱいかも！画像を少し減らしてね');
+    }
+  }
+}
 
 function loadData() {
   try {
@@ -341,15 +344,12 @@ function loadData() {
   return init;
 }
 
-function saveData(dataObj = appData) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataObj));
-  } catch (e) {
-    if (typeof showToast === 'function') {
-      showToast('⚠️ 保存容量がいっぱいかも！画像を少し減らしてね');
-    }
-  }
-}
+let appData = loadData();
+let currentMood = 'normal';
+let pinBuffer = '';
+let showAllRecentTx = false;
+let expandedTxIds = new Set();
+let editingRoutineId = null;
 
 function getMonthData() {
   return appData.months[appData.currentMonth];
