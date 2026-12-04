@@ -106,7 +106,9 @@ function setMashiroMoodAndSpeech(mood, speechText, options = {}) {
 
   const avatarEl = document.getElementById('mashiroAvatarDisplay');
   if (avatarEl) {
-    const customImg = appData?.images?.[validMood] || appData?.images?.normal;
+    const customImg = (typeof appData !== 'undefined' && appData && appData.images)
+      ? (appData.images[validMood] || appData.images.normal)
+      : '';
     if (customImg) {
       avatarEl.innerHTML = `<img src="${customImg}" alt="マシロ">`;
     } else {
