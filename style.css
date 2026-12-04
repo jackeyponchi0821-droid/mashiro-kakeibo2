@@ -104,14 +104,15 @@ body {
   padding: 12px 14px;
 }
 
+/* ===== マシロ大型立ち絵＆会話ウィンドウ ===== */
 .mashiro-card {
-  background: linear-gradient(135deg, #ffffff 0%, #fff0f6 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #fff0f6 65%, #ffe4f0 100%);
   border: 2px solid var(--pink-200);
-  border-radius: 22px;
+  border-radius: 24px;
   padding: 14px;
   box-shadow: var(--shadow);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 14px;
   margin-bottom: 14px;
   position: relative;
@@ -120,22 +121,22 @@ body {
 
 .mashiro-avatar-wrap {
   flex-shrink: 0;
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
+  width: 118px;
+  height: 152px;
+  border-radius: 20px;
   background: linear-gradient(135deg, #ffd1e3, #ff9ec5);
   padding: 3px;
-  box-shadow: 0 4px 12px rgba(242, 68, 139, 0.22);
+  box-shadow: 0 5px 15px rgba(242, 68, 139, 0.24);
   cursor: pointer;
   position: relative;
   transition: transform 0.18s ease;
 }
-.mashiro-avatar-wrap:active { transform: scale(0.93); }
+.mashiro-avatar-wrap:active { transform: scale(0.95); }
 
 .mashiro-avatar {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
+  border-radius: 17px;
   object-fit: cover;
   background: #fff;
   display: flex;
@@ -146,33 +147,40 @@ body {
 
 .mashiro-mood-badge {
   position: absolute;
-  bottom: -2px;
-  right: -2px;
-  background: var(--pink-500);
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: rgba(242, 68, 139, 0.94);
   color: #fff;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
-  padding: 2px 7px;
+  padding: 2px 9px;
   border-radius: 999px;
-  border: 2px solid #fff;
+  border: 1.5px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
 }
 
 .mashiro-speech-box {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .mashiro-name-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 4px;
+  gap: 4px;
 }
 
 .mashiro-name {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 800;
-  color: var(--pink-500);
+  color: var(--pink-600);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -181,21 +189,70 @@ body {
 .mashiro-tap-hint {
   font-size: 10px;
   color: var(--text-sub);
-  background: rgba(255,255,255,0.8);
+  background: rgba(255,255,255,0.85);
   padding: 2px 7px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .mashiro-bubble {
+  flex: 1;
   background: #ffffff;
   border: 1.5px solid var(--pink-200);
-  border-radius: 14px;
-  padding: 9px 12px;
-  font-size: 13px;
-  line-height: 1.5;
+  border-radius: 16px;
+  padding: 11px 13px;
+  font-size: 13.8px;
+  line-height: 1.6;
   color: var(--text);
   font-weight: 500;
   position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 82px;
+  box-shadow: inset 0 1px 4px rgba(242, 68, 139, 0.05);
+}
+
+.mashiro-action-row {
+  display: flex;
+  gap: 6px;
+}
+
+.mashiro-talk-btn {
+  flex: 1;
+  border: 1.5px solid var(--pink-200);
+  background: #fff;
+  color: var(--pink-600);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 6px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.mashiro-talk-btn.primary {
+  background: linear-gradient(135deg, #ff7eb3, #f2448b);
+  border-color: var(--pink-500);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(242, 68, 139, 0.22);
+}
+.mashiro-talk-btn:active {
+  transform: scale(0.95);
+}
+
+@media (min-width: 640px) {
+  .mashiro-avatar-wrap {
+    width: 140px;
+    height: 176px;
+  }
+  .mashiro-bubble {
+    font-size: 14.5px;
+    padding: 13px 16px;
+  }
 }
 
 .tab-page { display: none; }
@@ -669,7 +726,7 @@ canvas { max-width: 100%; display: block; }
   gap: 10px;
 }
 @media (min-width: 600px) {
-  .img-slot-grid { grid-template-columns: repeat(5, 1fr); }
+  .img-slot-grid { grid-template-columns: repeat(4, 1fr); }
 }
 .img-slot {
   border: 1.5px dashed var(--pink-300);
@@ -679,9 +736,9 @@ canvas { max-width: 100%; display: block; }
   background: var(--pink-50);
 }
 .img-slot-preview {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
+  width: 68px;
+  height: 84px;
+  border-radius: 12px;
   margin: 0 auto 6px;
   background: #fff;
   overflow: hidden;
