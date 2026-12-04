@@ -4,6 +4,7 @@ let bkMacroFilter = 'ALL';
 let expandedSubcats = new Set();
 let routinePickerContext = 'home';
 let routinePickerFilter = 'ALL';
+let selectedCalDate = null;
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -882,6 +883,7 @@ function addFixedCostItem() {
 
 function renderAnalytics() {
   renderCharts();
+  renderExpenseCalendar();
   renderStoreRanking();
   renderItemDictionary();
 }
@@ -1327,6 +1329,7 @@ function switchMonth(mKey) {
   appData.currentMonth = mKey;
   showAllRecentTx = false;
   expandedTxIds.clear();
+  selectedCalDate = null;
   saveData();
   renderAll();
   updateMashiroUI();
@@ -1501,16 +1504,22 @@ function switchInputMode(mode) {
 
 function switchAnalyticsView(view) {
   document.getElementById('an-pill-charts').classList.toggle('active', view === 'charts');
+  document.getElementById('an-pill-calendar')?.classList.toggle('active', view === 'calendar');
   document.getElementById('an-pill-trend').classList.toggle('active', view === 'trend');
   document.getElementById('an-pill-card').classList.toggle('active', view === 'card');
   document.getElementById('an-pill-stores').classList.toggle('active', view === 'stores');
   document.getElementById('an-pill-items').classList.toggle('active', view === 'items');
+
   document.getElementById('analyticsCharts').style.display = view === 'charts' ? 'block' : 'none';
+  const calEl = document.getElementById('analyticsCalendar');
+  if (calEl) calEl.style.display = view === 'calendar' ? 'block' : 'none';
   document.getElementById('analyticsTrend').style.display = view === 'trend' ? 'block' : 'none';
   document.getElementById('analyticsCard').style.display = view === 'card' ? 'block' : 'none';
   document.getElementById('analyticsStores').style.display = view === 'stores' ? 'block' : 'none';
   document.getElementById('analyticsItems').style.display = view === 'items' ? 'block' : 'none';
+
   if (view === 'charts') renderCharts();
+  if (view === 'calendar') renderExpenseCalendar();
   if (view === 'trend') renderMonthlyTrend();
   if (view === 'card') runCardReconciliation();
   if (view === 'stores') renderStoreRanking();
@@ -2644,6 +2653,143 @@ function updatePinDots() {
   document.querySelectorAll('#pinDots .pin-dot').forEach((d, idx) => {
     d.classList.toggle('filled', idx < pinBuffer.length);
   });
+}
+
+function selectCalendarDay(dateStr) {
+  selectedCalDate = (selectedCalDate === dateStr) ? null : dateStr;
+  renderExpenseCalendar();
+}
+
+function renderExpenseCalendar() {
+  const gridEl = document.getElementById('expenseCalendarGrid');
+  const detailEl = document.getElementById('calendarDayDetailBox');
+  const badgeEl = document.getElementById('calNoSpendBadge');
+  if (!gridEl) return;
+
+  const mData = getMonthData();
+  const [yStr, mStr] = appData.currentMonth.split('-');
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const firstDow = new Date(year, month - 1, 1).getDay();
+
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  const dayTxMap = {};
+  const dayTotalMap = {};
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${yStr}-${mStr}-${String(d).padStart(2, '0')}`;
+    dayTxMap[key] = [];
+    dayTotalMap[key] = 0;
+  }
+
+  (mData.transactions || []).forEach(tx => {
+    if (dayTxMap[tx.date] !== undefined) {
+      dayTxMap[tx.date].push(tx);
+      dayTotalMap[tx.date] += Number(tx.amount || 0);
+    }
+  });
+
+  if (selectedCalDate && !selectedCalDate.startsWith(appData.currentMonth)) {
+    selectedCalDate = null;
+  }
+
+  let noSpendCount = 0;
+  let cellsHtml = '';
+
+  for (let i = 0; i < firstDow; i++) {
+    cellsHtml += `<div class="cal-cell empty"></div>`;
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${yStr}-${mStr}-${String(d).padStart(2, '0')}`;
+    const total = dayTotalMap[dateStr] || 0;
+    const isFuture = dateStr > todayStr;
+    const isToday = dateStr === todayStr;
+    const isSelected = dateStr === selectedCalDate;
+
+    let stateCls = 'future';
+    let bodyHtml = `<span style="font-size:10px;color:var(--text-sub);">・</span>`;
+
+    if (total > 0) {
+      stateCls = 'spent';
+      bodyHtml = `
+        <span style="font-size:12px;">🛍️</span>
+        <span class="cal-amt">${yen(total)}</span>
+      `;
+    } else if (!isFuture) {
+      stateCls = 'nospend';
+      noSpendCount++;
+      bodyHtml = `
+        <span class="cal-stamp">🌸</span>
+        <span style="font-size:9px;font-weight:800;color:var(--pink-500);">¥0</span>
+      `;
+    }
+
+    const dow = (firstDow + d - 1) % 7;
+    const numColor = dow === 0 ? 'var(--red)' : (dow === 6 ? 'var(--blue)' : 'var(--text)');
+
+    cellsHtml += `
+      <div class="cal-cell ${stateCls} ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" onclick="selectCalendarDay('${dateStr}')">
+        <span class="cal-day-num" style="color:${numColor};">${d}</span>
+        ${bodyHtml}
+      </div>
+    `;
+  }
+
+  gridEl.innerHTML = cellsHtml;
+  if (badgeEl) badgeEl.textContent = `🌸 ノーマネー ${noSpendCount}日達成`;
+
+  if (!detailEl) return;
+  if (!selectedCalDate) {
+    detailEl.innerHTML = `
+      <div style="background:var(--pink-50);border:1.5px dashed var(--pink-200);border-radius:12px;padding:10px;text-align:center;font-size:12px;color:var(--text-sub);">
+        👆 カレンダーの日付をタップすると、その日の買い物内訳がここに表示されるよっ♪
+      </div>
+    `;
+    return;
+  }
+
+  const list = dayTxMap[selectedCalDate] || [];
+  const daySum = dayTotalMap[selectedCalDate] || 0;
+  const isFutureSel = selectedCalDate > todayStr;
+
+  if (list.length === 0) {
+    detailEl.innerHTML = `
+      <div style="background:linear-gradient(135deg,#fff0f6,#ffe6f0);border:1.5px solid var(--pink-300);border-radius:14px;padding:12px;text-align:center;">
+        <div style="font-weight:800;font-size:13.5px;color:var(--pink-600);margin-bottom:4px;">
+          ${isFutureSel ? `📅 ${selectedCalDate}（これからの予定日）` : `🌸 ${selectedCalDate} はノーマネーデー！`}
+        </div>
+        <div style="font-size:12px;color:var(--text-sub);">
+          ${isFutureSel ? 'まだこれからの日付だよっ♪ 無理なく過ごそうね♡' : '1円も使わずに過ごせたんだねっ！だいきくんえらいっ♡'}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  detailEl.innerHTML = `
+    <div style="background:var(--pink-50);border:1.5px solid var(--pink-300);border-radius:14px;padding:11px 12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed var(--pink-200);">
+        <span style="font-weight:800;font-size:13.5px;color:var(--pink-600);">📅 ${selectedCalDate} の支出（${list.length}件）</span>
+        <b style="font-size:15px;color:var(--pink-600);">合計 ${yen(daySum)}</b>
+      </div>
+      ${list.map(tx => `
+        <div style="background:#fff;border:1px solid var(--pink-200);border-radius:10px;padding:8px 10px;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:800;font-size:13px;">${escapeHtml(tx.store)} <span class="badge" style="font-size:10px;">${escapeHtml(tx.category)}</span> <span class="badge pay" style="font-size:10px;">${escapeHtml(tx.payment)}</span></span>
+            <b style="color:var(--pink-600);font-size:13.5px;">${yen(tx.amount)}</b>
+          </div>
+          ${(tx.items && tx.items.length > 0) ? `
+            <div style="margin-top:5px;padding-top:4px;border-top:1px dashed var(--pink-100);font-size:11.5px;color:var(--text-sub);">
+              ${tx.items.map(it => `<div style="display:flex;justify-content:space-between;"><span>・${escapeHtml(it.name)}</span><span>${yen(it.price)}</span></div>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `).join('')}
+    </div>
+  `;
 }
 
 window.addEventListener('DOMContentLoaded', () => {
