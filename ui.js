@@ -137,20 +137,22 @@ function renderHomeKPIs(m) {
   if (!grid) return;
 
   const rakutenColor = m.rakutenBalance < 0 ? 'var(--red)' : (m.rakutenBalance < 4000 ? 'var(--amber)' : 'var(--pink-600)');
+  const bonusNote = m.bonusAmount > 0 ? `<div style="font-size:10px;opacity:0.9;margin-top:2px;">※賞与 ${fmtYen(m.bonusAmount)} は別枠保管</div>` : '';
 
   grid.innerHTML = `
     <div class="kpi-box highlight">
       <div class="kpi-label">💖 残り使えるお金（見込）</div>
       <div class="kpi-value">${fmtYen(m.remainingTotal)}</div>
       <div class="dual-pill-box">
-        収入 ${fmtYen(m.incomeTotal)} − 貯蓄 ${fmtYen(m.savingsTotal)}
+        通常収入 ${fmtYen(m.regularIncomeTotal)} − 貯蓄 ${fmtYen(m.savingsTotal)}
       </div>
+      ${bonusNote}
     </div>
 
-    <div class="kpi-box">
-      <div class="kpi-label">📱 楽天ペイ 実質残高</div>
+    <div class="kpi-box tappable" onclick="openRakutenDetailModal()">
+      <div class="kpi-label">📱 楽天ペイ 実質残高 ▸</div>
       <div class="kpi-value" style="color:${rakutenColor};">${fmtYen(m.rakutenBalance)}</div>
-      <div class="kpi-sub">使用済 ${fmtYen(m.rakutenSpentConfirmed)} ／ 枠 ${fmtYen(m.rakutenAvailable)}</div>
+      <div class="kpi-sub">使用済 ${fmtYen(m.rakutenSpentConfirmed)} ／ 枠 ${fmtYen(m.rakutenAvailable)}（タップで履歴）</div>
     </div>
 
     <div class="kpi-box tappable" onclick="openExpenseBreakdownModal()">
@@ -162,7 +164,7 @@ function renderHomeKPIs(m) {
     <div class="kpi-box tappable" onclick="openCreditCardDetailModal()">
       <div class="kpi-label">💳 クレカ請求見込 ▸</div>
       <div class="kpi-value" style="color:var(--blue);">${fmtYen(m.creditProjected)}</div>
-      <div class="kpi-sub">確定 ${fmtYen(m.creditConfirmed)}（タップで明細）</div>
+      <div class="kpi-sub">確定 ${fmtYen(m.creditConfirmed)}（楽天チャージ込・タップで明細）</div>
     </div>
   `;
 }
@@ -509,19 +511,19 @@ function renderPaymentAndRakuten(m) {
   const hint = document.getElementById('rakutenChargeHint');
   if (hint) {
     const diff = Math.max(0, m.rakutenTargetPool - m.rakutenCarryover);
-    hint.innerHTML = `利用可能枠：<b>${fmtYen(m.rakutenAvailable)}</b>（満額まであと ${fmtYen(diff)} チャージ推奨）`;
+    hint.innerHTML = `利用可能枠：<b>${fmtYen(m.rakutenAvailable)}</b>（満額まであと ${fmtYen(diff)} チャージ推奨・チャージ額はクレカ請求に合算中）`;
   }
 
   const payBox = document.getElementById('paymentSummaryList');
   if (!payBox) return;
   payBox.innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px;">
-      <div style="background:var(--pink-50);border-radius:12px;padding:8px 10px;">
-        <div style="font-size:11px;color:var(--text-sub);font-weight:700;">📱 楽天ペイ使用額</div>
+      <div style="background:var(--pink-50);border-radius:12px;padding:8px 10px;cursor:pointer;" onclick="openRakutenDetailModal()">
+        <div style="font-size:11px;color:var(--text-sub);font-weight:700;">📱 楽天ペイ使用額 ▸</div>
         <div style="font-weight:800;font-size:15px;color:var(--pink-600);">${fmtYen(m.byPay['楽天ペイ'] || 0)}</div>
       </div>
-      <div style="background:var(--blue-bg);border-radius:12px;padding:8px 10px;">
-        <div style="font-size:11px;color:var(--text-sub);font-weight:700;">💳 クレカ使用額（見込）</div>
+      <div style="background:var(--blue-bg);border-radius:12px;padding:8px 10px;cursor:pointer;" onclick="openCreditCardDetailModal()">
+        <div style="font-size:11px;color:var(--text-sub);font-weight:700;">💳 クレカ請求見込 ▸</div>
         <div style="font-weight:800;font-size:15px;color:var(--blue);">${fmtYen(m.creditProjected)}</div>
       </div>
       <div style="background:#f8fafc;border-radius:12px;padding:8px 10px;">
@@ -1017,6 +1019,53 @@ function openExpenseBreakdownModal() {
   document.getElementById('expenseBreakdownModal').classList.add('show');
 }
 
+function openRakutenDetailModal() {
+  const m = calcMonthMetrics();
+  const rakutenTxs = [...m.transactions]
+    .filter(t => t.payment === '楽天ペイ')
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const unpaidRakutenSubs = m.upcomingSubs.filter(s => s.payment === '楽天ペイ');
+
+  document.getElementById('rakutenDetailContent').innerHTML = `
+    <div class="breakdown-section">
+      <div class="breakdown-sec-head"><span>💰 楽天ペイ残高の計算内訳</span><span>枠 ${fmtYen(m.rakutenAvailable)}</span></div>
+      <div class="breakdown-row"><span>🔄 前月からの繰越額</span><b>${fmtYen(m.rakutenCarryover)}</b></div>
+      <div class="breakdown-row"><span>⚡ 今月のクレカチャージ額</span><b>＋ ${fmtYen(m.rakutenCharge)}</b></div>
+      <div class="breakdown-row"><span>🛍️ 今月の利用合計（${rakutenTxs.length}件）</span><b style="color:var(--red);">− ${fmtYen(m.rakutenSpentConfirmed)}</b></div>
+      <div class="breakdown-row" style="border-top:1.5px solid var(--pink-200);padding-top:6px;margin-top:4px;">
+        <span style="font-weight:800;color:var(--pink-600);">📱 現在の実質残高</span>
+        <b style="font-size:15px;color:${m.rakutenBalance < 0 ? 'var(--red)' : 'var(--pink-600)'};">${fmtYen(m.rakutenBalance)}</b>
+      </div>
+    </div>
+
+    <div class="breakdown-section">
+      <div class="breakdown-sec-head"><span>🧾 今月の楽天ペイ利用履歴（${rakutenTxs.length}件）</span><span>${fmtYen(m.rakutenSpentConfirmed)}</span></div>
+      ${rakutenTxs.length === 0 ? '<div style="font-size:12px;color:var(--text-sub);padding:6px 0;">まだ今月の楽天ペイ利用記録はないよっ♪</div>' : rakutenTxs.map(t => `
+        <div class="breakdown-row" style="align-items:flex-start;">
+          <div>
+            <div style="font-weight:700;">${escapeHtml(t.date)} ${escapeHtml(t.store)}</div>
+            <div style="font-size:10.5px;color:var(--text-sub);">${escapeHtml(t.category)}${Array.isArray(t.items) && t.items.length > 0 ? `（${t.items.map(i => escapeHtml(i.name)).join('・')}）` : ''}</div>
+          </div>
+          <b>${fmtYen(t.amount)}</b>
+        </div>
+      `).join('')}
+    </div>
+
+    ${unpaidRakutenSubs.length > 0 ? `
+      <div class="breakdown-section">
+        <div class="breakdown-sec-head"><span>⏳ 今後の楽天ペイ引き落とし予定</span><span>${fmtYen(unpaidRakutenSubs.reduce((s, x) => s + Number(x.amount || 0), 0))}</span></div>
+        ${unpaidRakutenSubs.map(s => `
+          <div class="breakdown-row">
+            <span>毎月${s.day}日 ${escapeHtml(s.name)}</span>
+            <b>${fmtYen(s.amount)}</b>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+  `;
+  document.getElementById('rakutenDetailModal').classList.add('show');
+}
+
 function openCreditCardDetailModal() {
   const m = calcMonthMetrics();
   const cardTxs = m.transactions.filter(t => t.payment === 'クレジット');
@@ -1024,8 +1073,15 @@ function openCreditCardDetailModal() {
 
   document.getElementById('creditCardDetailContent').innerHTML = `
     <div class="breakdown-section">
-      <div class="breakdown-sec-head"><span>✅ 確定済クレカ利用（${cardTxs.length}件）</span><span>${fmtYen(m.creditConfirmed)}</span></div>
-      ${cardTxs.length === 0 ? '<div style="font-size:12px;color:var(--text-sub);">まだ利用記録がないよっ</div>' : cardTxs.map(t => `
+      <div class="breakdown-sec-head"><span>⚡ 楽天ペイへのクレカチャージ分</span><span>${fmtYen(m.rakutenCharge)}</span></div>
+      <div class="breakdown-row">
+        <span>楽天ペイ 今月チャージ額（自動合算）</span>
+        <b>${fmtYen(m.rakutenCharge)}</b>
+      </div>
+    </div>
+    <div class="breakdown-section">
+      <div class="breakdown-sec-head"><span>✅ 確定済クレカ利用（${cardTxs.length}件）</span><span>${fmtYen(m.creditTxConfirmed)}</span></div>
+      ${cardTxs.length === 0 ? '<div style="font-size:12px;color:var(--text-sub);">まだ直接利用記録がないよっ</div>' : cardTxs.map(t => `
         <div class="breakdown-row">
           <span>${escapeHtml(t.date)} ${escapeHtml(t.store)}</span>
           <b>${fmtYen(t.amount)}</b>
@@ -1297,7 +1353,7 @@ function renderMonthlyTrendView() {
     <div class="tx-item" style="padding:8px 11px;">
       <div class="tx-top">
         <b>${m.monthKey}</b>
-        <span style="font-size:12px;">収入 ${fmtYen(m.incomeTotal)} ／ 支出 ${fmtYen(m.totalExpenseProjected)} ／ 貯蓄 ${fmtYen(m.savingsTotal)}</span>
+        <span style="font-size:12px;">通常収入 ${fmtYen(m.regularIncomeTotal)} ／ 支出 ${fmtYen(m.totalExpenseProjected)} ／ 貯蓄 ${fmtYen(m.savingsTotal)}</span>
       </div>
     </div>
   `).join('');
