@@ -39,12 +39,27 @@ function getDefaultMashiroSVG(mood) {
     ? '<circle cx="38" cy="55" r="2.2" fill="#60a5fa"/><circle cx="62" cy="55" r="2.2" fill="#60a5fa"/>'
     : (mood === 'flustered' ? '<path d="M72,36 Q75,42 72,45 Q69,42 72,36" fill="#60a5fa"/>' : '');
 
-  return `<svg viewBox="0 0 100 115" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="115" fill="#fff5f9"/><path d="M22,52 C20,25 35,14 50,14 C65,14 80,25 78,52 C80,72 74,88 68,92 L32,92 C26,88 20,72 22,52 Z" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M32,90 Q50,84 68,90 L76,115 L24,115 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/><ellipse cx="50" cy="54" rx="21" ry="22" fill="#ffe9dc"/><path d="M29,48 C30,26 42,20 50,20 C58,20 70,26 71,48 C65,37 60,33 56,43 C52,32 48,32 44,43 C40,33 35,37 29,48 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/><path d="${browMap[mood] || browMap.normal}" stroke="#94a3b8" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="41" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/><ellipse cx="59" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/><circle cx="40" cy="49.5" r="1.2" fill="#ffffff"/><circle cx="58" cy="49.5" r="1.2" fill="#ffffff"/><ellipse cx="35" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blushOpacity}"/><ellipse cx="65" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blushOpacity}"/><path d="${mouthMap[mood] || mouthMap.normal}" stroke="#e06386" stroke-width="1.8" fill="${mood === 'happy' ? '#ff9ebb' : 'none'}" stroke-linecap="round"/>${extra}</svg>`;
+  return '<svg viewBox="0 0 100 115" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">'
+    + '<rect width="100" height="115" fill="#fff5f9"/>'
+    + '<path d="M22,52 C20,25 35,14 50,14 C65,14 80,25 78,52 C80,72 74,88 68,92 L32,92 C26,88 20,72 22,52 Z" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>'
+    + '<path d="M32,90 Q50,84 68,90 L76,115 L24,115 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>'
+    + '<ellipse cx="50" cy="54" rx="21" ry="22" fill="#ffe9dc"/>'
+    + '<path d="M29,48 C30,26 42,20 50,20 C58,20 70,26 71,48 C65,37 60,33 56,43 C52,32 48,32 44,43 C40,33 35,37 29,48 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>'
+    + '<path d="' + (browMap[mood] || browMap.normal) + '" stroke="#94a3b8" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+    + '<ellipse cx="41" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/>'
+    + '<ellipse cx="59" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/>'
+    + '<circle cx="40" cy="49.5" r="1.2" fill="#ffffff"/>'
+    + '<circle cx="58" cy="49.5" r="1.2" fill="#ffffff"/>'
+    + '<ellipse cx="35" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="' + blushOpacity + '"/>'
+    + '<ellipse cx="65" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="' + blushOpacity + '"/>'
+    + '<path d="' + (mouthMap[mood] || mouthMap.normal) + '" stroke="#e06386" stroke-width="1.8" fill="' + (mood === 'happy' ? '#ff9ebb' : 'none') + '" stroke-linecap="round"/>'
+    + extra
+    + '</svg>';
 }
 
 function getCurrentTimeStr() {
   const now = new Date();
-  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
 }
 
 function appendLineChat(sender, text) {
@@ -52,18 +67,20 @@ function appendLineChat(sender, text) {
   if (!log || !text) return;
   const time = getCurrentTimeStr();
   const row = document.createElement('div');
-  row.className = `line-msg-row ${sender}`;
+  row.className = 'line-msg-row ' + sender;
+  const safe = typeof escapeHtml === 'function' ? escapeHtml(text) : text;
   if (sender === 'user') {
-    row.innerHTML = `<span class="line-time">既読<br>${time}</span><div class="line-bubble user">${escapeHtml(text)}</div>`;
+    row.innerHTML = '<span class="line-time">既読<br>' + time + '</span><div class="line-bubble user">' + safe + '</div>';
   } else {
-    row.innerHTML = `<div class="line-bubble mashiro">${escapeHtml(text)}</div><span class="line-time">${time}</span>`;
+    row.innerHTML = '<div class="line-bubble mashiro">' + safe + '</div><span class="line-time">' + time + '</span>';
   }
   log.appendChild(row);
   while (log.children.length > 14) log.removeChild(log.firstChild);
   log.scrollTop = log.scrollHeight;
 }
 
-function setMashiroMoodAndSpeech(mood, speechText, options = {}) {
+function setMashiroMoodAndSpeech(mood, speechText, options) {
+  options = options || {};
   if (options.forceLockMs) moodLockUntil = Date.now() + options.forceLockMs;
   const validMood = MOOD_META[mood] ? mood : 'normal';
   currentMood = validMood;
@@ -76,7 +93,7 @@ function setMashiroMoodAndSpeech(mood, speechText, options = {}) {
     const customImg = (typeof appData !== 'undefined' && appData && appData.images)
       ? (appData.images[validMood] || appData.images.normal)
       : '';
-    avatarEl.innerHTML = customImg ? `<img src="${customImg}" alt="マシロ">` : getDefaultMashiroSVG(validMood);
+    avatarEl.innerHTML = customImg ? '<img src="' + customImg + '" alt="マシロ">' : getDefaultMashiroSVG(validMood);
   }
 
   if (speechText) {
@@ -97,9 +114,9 @@ function updateMashiroMoodByMetrics(m) {
   else if (hour >= 18 || hour < 5) greeting = 'おかえりなさいっ、だいきくん♡ 今日も頑張ったね♪ ボクはずっとだいきくんの味方だよっ♪';
 
   if (m.remainingTotal < 0) {
-    setMashiroMoodAndSpeech('cry', `うぅ…だいきくん、今月の残り使えるお金が ${fmtYen(m.remainingTotal)} になってるよぉ…💦 一緒に作戦立てよっ？`, { skipChat: true });
+    setMashiroMoodAndSpeech('cry', 'うぅ…だいきくん、今月の残り使えるお金が ' + fmtYen(m.remainingTotal) + ' になってるよぉ…💦 一緒に作戦立てよっ？', { skipChat: true });
   } else if (m.rakutenBalance < 3000) {
-    setMashiroMoodAndSpeech('flustered', `あわわっ！楽天ペイの残高があと ${fmtYen(m.rakutenBalance)} しかないよっ💦 チャージするか確認しよっ！`, { skipChat: true });
+    setMashiroMoodAndSpeech('flustered', 'あわわっ！楽天ペイの残高があと ' + fmtYen(m.rakutenBalance) + ' しかないよっ💦 チャージするか確認しよっ！', { skipChat: true });
   } else if (m.remainingTotal >= 40000) {
     setMashiroMoodAndSpeech('happy', greeting, { skipChat: true });
   } else {
@@ -118,7 +135,7 @@ function petMashiro() {
 }
 
 function sendLineQuickChat(type) {
-  const m = calcMonthMetrics();
+  const m = typeof calcMonthMetrics === 'function' ? calcMonthMetrics() : null;
   if (type === 'pet') {
     appendLineChat('user', '（マシロの頭をなでなで♡）');
     petMashiro();
@@ -184,9 +201,9 @@ function sendLineQuickChat(type) {
     setMashiroMoodAndSpeech('cry', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
     return;
   }
-  if (type === 'status') {
+  if (type === 'status' && m) {
     appendLineChat('user', '今の残高と予算どうなってる？');
-    const msg = `今の残り使えるお金は ${fmtYen(m.remainingTotal)}（1日あたり目安 ${fmtYen(m.dailyAllowance)}）で、楽天ペイ実質残高は ${fmtYen(m.rakutenBalance)} だよっ♪ ノーマネーデーも ${m.noSpendDays}日達成中！`;
+    const msg = '今の残り使えるお金は ' + fmtYen(m.remainingTotal) + '（1日あたり目安 ' + fmtYen(m.dailyAllowance) + '）で、楽天ペイ実質残高は ' + fmtYen(m.rakutenBalance) + ' だよっ♪ ノーマネーデーも ' + m.noSpendDays + '日達成中！';
     setMashiroMoodAndSpeech(m.remainingTotal >= 0 ? 'happy' : 'flustered', msg, { forceLockMs: 60000 });
     return;
   }
