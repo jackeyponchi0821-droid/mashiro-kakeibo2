@@ -1,231 +1,356 @@
-let mashiroChatHistory = [];
+const STORAGE_KEY = 'mashiro_kakeibo_dx_v1';
 
-function formatLineTime() {
-  const now = new Date();
-  return `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
-}
-
-function appendLineChatMessage(sender, text) {
-  const log = document.getElementById('mashiroChatLog');
-  if (!log) return;
-
-  mashiroChatHistory.push({ sender, text, time: formatLineTime() });
-  if (mashiroChatHistory.length > 25) {
-    mashiroChatHistory.shift();
-    if (log.firstElementChild) {
-      log.removeChild(log.firstElementChild);
-    }
+const CATEGORY_HIERARCHY = [
+  {
+    macro: '食費',
+    icon: '🍱',
+    color: '#f2448b',
+    defaultMain: '食費、日用品',
+    subs: [
+      '食材（肉・魚・野菜）',
+      '卵・乳製品・大豆製品',
+      'お米・パン・麺類',
+      '調味料・スパイス・乾物',
+      '惣菜・弁当・外食',
+      'お菓子・デザート',
+      '飲料（スーパー・コンビニ）'
+    ]
+  },
+  {
+    macro: '日用品',
+    icon: '🧻',
+    color: '#10b981',
+    defaultMain: '食費、日用品',
+    subs: [
+      '日用消耗品',
+      '衛生・ケア用品',
+      'キッチン・洗濯用品'
+    ]
+  },
+  {
+    macro: '娯楽',
+    icon: '🎮',
+    color: '#8b5cf6',
+    defaultMain: '娯楽等',
+    subs: [
+      '漫画・書籍',
+      'ゲーム・課金',
+      'ガジェット・趣味',
+      '娯楽・お出かけ',
+      '推し活・グッズ'
+    ]
+  },
+  {
+    macro: '自販機',
+    icon: '🥤',
+    color: '#3b82f6',
+    defaultMain: '食費、日用品',
+    subs: ['自販機']
+  },
+  {
+    macro: 'その他',
+    icon: '📦',
+    color: '#f59e0b',
+    defaultMain: '雑費',
+    subs: [
+      'サブスク・アプリ',
+      'ガソリン・車関連',
+      '雑費・その他',
+      '消費税・調整'
+    ]
   }
+];
 
-  const row = document.createElement('div');
-  row.className = `line-msg-row ${sender}`;
-  const timeStr = formatLineTime();
+const MAIN_CATEGORIES = ['食費、日用品', 'サブスク', '娯楽等', '雑費', 'ガソリン'];
 
-  if (sender === 'user') {
-    row.innerHTML = `
-      <div class="line-meta-col">
-        <span class="line-read-mark">既読</span>
-        <span>${timeStr}</span>
-      </div>
-      <div class="line-bubble user">${escapeHtml(text)}</div>
-    `;
-  } else {
-    row.innerHTML = `
-      <div class="line-bubble mashiro">${escapeHtml(text)}</div>
-      <span class="line-time">${timeStr}</span>
-    `;
-  }
-
-  log.appendChild(row);
-  log.scrollTop = log.scrollHeight;
-}
-
-function setMashiroMoodAndSpeech(mood, text, options = {}) {
-  const safeMood = (typeof MOOD_META !== 'undefined' && MOOD_META[mood]) ? mood : 'normal';
-  currentMood = safeMood;
-
-  const badge = document.getElementById('mashiroMoodLabel');
-  if (badge && typeof MOOD_META !== 'undefined') {
-    badge.textContent = MOOD_META[safeMood].label;
-  }
-
-  const avatar = document.getElementById('mashiroAvatarDisplay');
-  if (avatar) {
-    const imgSrc = (typeof appData !== 'undefined' && appData.images) ? appData.images[safeMood] : '';
-    if (imgSrc) {
-      avatar.innerHTML = `<img src="${imgSrc}" alt="マシロ" style="width:100%;height:100%;object-fit:cover;">`;
-    } else if (typeof getDefaultMashiroSVG === 'function') {
-      avatar.innerHTML = getDefaultMashiroSVG(safeMood);
-    }
-  }
-
-  if (text && !options.skipChat) {
-    const initialBubble = document.getElementById('mashiroSpeech');
-    if (initialBubble && mashiroChatHistory.length === 0) {
-      initialBubble.textContent = text;
-      mashiroChatHistory.push({ sender: 'mashiro', text, time: formatLineTime() });
-    } else {
-      appendLineChatMessage('mashiro', text);
-    }
-  }
-
-  if (typeof renderMoodSelectorBar === 'function') {
-    renderMoodSelectorBar();
-  }
-}
-
-const EXACT_MOOD_LINES = {
-  normal: [
-    'だいきくん、今日も一日お疲れさまっ♡ ボクはずっと隣で応援してるからねっ♪',
-    'にこにこ笑顔でいけば、今日のやりくりもきっとうまくいくよっ♡',
-    'おかえりなさい、だいきくんっ♪ 今日も無理しすぎずに過ごせたかな？',
-    'ふふっ、だいきくんと一緒だと穏やかな気持ちになれるな…♡ いつでも話しかけてねっ♪',
-    '今日の歩みもちゃんと積み重なってるよっ♡ ゆっくり深呼吸してひと息つこ♪',
-    'おつかれさまっ♪ 今日のだいきくんもすごく頑張ってたよ、ボクちゃんと見てたからね♡'
-  ],
-  happy: [
-    'わぁ〜っ！いいこいいこしてくれたの？えへへ、だいきくんのためにボクもがんばるっ♪😆✨',
-    'すご〜いっ！うれしい気持ちがいっぱいだよ、だいきくん♡ もっと褒めてもいいんだよっ♪',
-    'キラキラ気分でテンション上がるねっ♪ 今日もいいことありそうっ😆✨',
-    'えへへっ、だいきくんにいいこいいこされると、しっぽが振れちゃいそうなくらい嬉しいなっ♡',
-    'やったねっ♪ 毎日のちょっとした積み重ねが、大きな安心につながるんだよねっ♡',
-    'いいこいいこありがとうっ♡ だいきくんに喜んでもらえるのがボクの一番のご褒美だよっ♪'
-  ],
-  shy: [
-    'ぎゅ〜っ…♡ あったかいね、だいきくん。急に抱きしめられたら照れちゃうよぉ…😳💕',
-    'も、もうっ…急にぎゅーってされたら心臓ドキドキしちゃうよぉ…😳💗',
-    'えへへ、だいきくんの腕の中ってすごく落ち着く…♡ もう少しだけこのままでもいい？',
-    'ふにゃっ…♡ ぎゅーってされると顔がぽかぽかしちゃうな…だいきくん大好きっ♪',
-    'ぎゅーってしてくれてありがとう、だいきくん♡ ボクもめいっぱい抱きしめ返すねっ💕',
-    'うぅっ…急にぎゅーは反則だよぉ…♡ でも離れないでいてね、だいきくんっ♪'
-  ],
-  love: [
-    'っ…♡ えへへ、ちゅっなんて…だいきくん、急にずるいよぉ…😳💖',
-    'だいきくん、だーいすきっ♡ ボクの一番大切な人なんだからっ、ちゅっ♡',
-    'わぁっ…♡ ほっぺにちゅってされたら、なんだか夢みたいでふわっとしちゃうよぉ…♪',
-    'えへへっ、ちゅっのお返しにボクからもとっておきの大好きを届けるねっ♡💖',
-    'だいきくんのそういうところ、ほんとに大好きっ♡ いつでも甘えてねっ♪',
-    'きゃっ…♡ ちゅってされたら頭の中が真っ白になっちゃうよぉ…だいきくん大好きっ♡'
-  ],
-  proud: [
-    'ふふんっ♪ 頭なでなでしてくれるの？ボクにかかれば家計管理もバッチリでしょっ😏✨',
-    'えっへん！頭なでなでされてさらにやる気が出ちゃったっ♪ だいきくんと一緒なら最強だねっ😏',
-    'むふふっ、なでなでしてくれたお礼に、ボクがもっとしっかりお財布を守っちゃうもんねっ✨',
-    'よしっ、いい調子だよっ♪ 頭なでなでされるの、だいきくんの手が優しくて大好きっ♡',
-    'ふふんっ、今日のだいきくんもすごく頑張ってるもんねっ♪ 胸を張っていこーっ😏✨',
-    'むふ〜んっ♪ なでなでされても家計の計算は狂わないよ？ほら、ばっちりでしょっ😏♪'
-  ],
-  panic: [
-    'あわわっ💦 浪費しちゃったの！？ちょっとドキドキしちゃうよぉっ！落ち着いて確認しよっ💦',
-    'ひゃっ💦 使いすぎちゃったかな…？でも大丈夫、一緒にゆっくり整理しようねっ💦',
-    'あわわっ、お財布がびっくりしてるよぉ〜っ💦 今からでも立て直せるから一緒に作戦考えよっ！',
-    'うわぁっ💦 つい買っちゃったんだね…！責めたりしないから、まずは残りを一緒に見ようねっ💦',
-    'どきどきっ💦 浪費しちゃった日があっても大丈夫、だいきくんを一人にはしないからねっ♡',
-    'あわわっ💦 買っちゃったものは仕方ないよっ！ここからどう楽しむか一緒に考えよっ💦'
-  ],
-  worried: [
-    'どうしたの？だいきくん…ちょっと心配になっちゃうな…😟 無理しすぎないでね。',
-    'だいきくん、疲れてない？何かあったらボクにいつでも話してねっ…😟',
-    'うーん、なんだか気になることがあるのかな？ゆっくりでいいから教えてね、だいきくん♡',
-    'ちょっと心配になっちゃったよぉ…🥺 心が重たいときは、ボクに寄りかかってもいいからねっ。',
-    'どうしたの？無理して笑わなくて大丈夫だよっ。だいきくんの味方はここにいるからねっ♡',
-    '顔色がちょっと気になるな…だいきくん、ちゃんと休めてる？いつでもそばにいるよっ😟♡'
-  ],
-  cry: [
-    'うぅっ…慰めてほしいんだね…🥺 そばにいるよ、だいきくん。つらかったね…',
-    'うるうる…😢 今日はちょっとしんどかったね。よしよし…ボクがずっと寄り添うからねっ♡',
-    'うぅっ…だいきくんが悲しいと、ボクも胸がぎゅっとなるよぉ…🥺 一緒にゆっくり休もうね。',
-    '泣きたくなるときだってあるよね…♡ 強がらなくていいよ、だいきくん。そばにいるからねっ♪',
-    'よしよしっ…だいきくん、よく頑張ったよ。つらい気持ちも少しずつほぐれていきますように…♡',
-    'うぅっ…よしよし、なでなでするからねっ🥺 今日はだいきくんを甘やかす日だよっ♡'
-  ]
+const MOOD_META = {
+  normal: { label: 'にこにこ', slotName: '🌸 通常・にこにこ' },
+  happy:  { label: 'キラキラ', slotName: '😆 節約達成・キラキラ' },
+  shy:    { label: 'てれてれ', slotName: '😳 照れ・ほめられ' },
+  love:   { label: 'らぶらぶ', slotName: '💖 ご褒美・らぶらぶ' },
+  proud:  { label: 'ドヤ顔',   slotName: '😏 得意げ・ドヤ顔' },
+  panic:  { label: 'おろおろ', slotName: '💦 あわあわ・おろおろ' },
+  worried:{ label: 'しょんぼり', slotName: '😟 心配・しょんぼり' },
+  cry:    { label: '泣きそう', slotName: '🥺 うるうる・泣きそう' }
 };
 
-function triggerExactMood(mood) {
-  const safeMood = (typeof MOOD_META !== 'undefined' && MOOD_META[mood]) ? mood : 'normal';
-  const label = (typeof MOOD_META !== 'undefined' && MOOD_META[safeMood]) ? MOOD_META[safeMood].label : safeMood;
-  appendLineChatMessage('user', `（${label}♡）`);
-  const candidates = EXACT_MOOD_LINES[safeMood] || ['だいきくん、呼んだ？♡'];
-  const line = candidates[Math.floor(Math.random() * candidates.length)];
-  setMashiroMoodAndSpeech(safeMood, line);
+function getEmptyImagesMap() {
+  return { normal: '', happy: '', shy: '', love: '', proud: '', panic: '', worried: '', cry: '' };
 }
 
-function updateMashiroMoodByMetrics(m) {
-  if (!m) return;
-  const foodSpent = (m.varByCat && m.varByCat['食費、日用品']) || 0;
-  const foodBudget = (m.variableBudgets && m.variableBudgets['食費、日用品']) || 35000;
-  const foodRatio = foodBudget > 0 ? foodSpent / foodBudget : 0;
-
-  if (m.rakutenBalance < 0 || m.varSpentConfirmed > m.varBudgetTotal) {
-    setMashiroMoodAndSpeech('cry', `うぅっ…だいきくん、予算オーバーしちゃったよぉ…🥺 一緒に明日から節約がんばろっ…？`);
-  } else if (m.rakutenBalance < 3000 || foodRatio > 0.88) {
-    setMashiroMoodAndSpeech('panic', `あわわっ💦 楽天ペイ残高があと ${fmtYen(m.rakutenBalance)} しかないよっ！今月は慎重にいこうねっ💦`);
-  } else if (m.rakutenBalance < 6000 || foodRatio > 0.75) {
-    setMashiroMoodAndSpeech('worried', `だいきくん、楽天ペイの残高があと ${fmtYen(m.rakutenBalance)} だよ〜。少しだけペース気をつけようねっ😟`);
-  } else if (m.noSpendDays >= 5) {
-    setMashiroMoodAndSpeech('proud', `ふふんっ♪ ノーマネーデー ${m.noSpendDays}日達成！ボクとだいきくんの節約コンビは最強だねっ😏✨`);
-  } else if (m.savingsTotal >= 100000) {
-    setMashiroMoodAndSpeech('happy', `わぁ〜っ！今月も ${fmtYen(m.savingsTotal)} しっかり貯蓄できてるねっ♪ だいきくん本当にすごいよぉ♡`);
-  } else {
-    setMashiroMoodAndSpeech('normal', `だいきくん、今月の使える残りはあと ${fmtYen(m.remainingTotal)} だよっ♪ ボクもずっと応援してるからねっ♡`);
-  }
-}
-
-function sendLineQuickChat(type) {
-  const m = calcMonthMetrics();
-  const h = new Date().getHours();
-
-  if (type === 'chat') {
-    appendLineChatMessage('user', 'マシロ、ちょっとおしゃべりしよ♪');
-    let timeGreet = '今日も一日お疲れさまっ♡';
-    if (h >= 5 && h < 11) timeGreet = 'おはよっ、だいきくん♡ 朝ごはんはちゃんと食べた？';
-    else if (h >= 11 && h < 17) timeGreet = 'こんにちはっ♪ お昼からも無理しすぎないでね♡';
-    else if (h >= 17 && h < 23) timeGreet = 'おかえりなさいっ、だいきくん♡ 今日も頑張ったね♪';
-    else timeGreet = '夜遅くまでお疲れさまっ♡ そろそろゆっくり休もうね？';
-
-    const lines = [
-      { mood: 'normal', text: `${timeGreet} ボクはずっとだいきくんの味方だよっ♪` },
-      { mood: 'happy', text: `今月もうノーマネーデーが ${m.noSpendDays}日もあるんだよっ！すっごく順調だねっ😆✨` },
-      { mood: 'proud', text: `ふふんっ、ボクに家計管理を任せておけば、だいきくんのお財布は完璧なんだからっ😏♪` },
-      { mood: 'love', text: `えへへ、だいきくんとこうしてお話ししてる時間が、ボクいちばん幸せだなぁ…♡` }
-    ];
-    const pick = lines[Math.floor(Math.random() * lines.length)];
-    setMashiroMoodAndSpeech(pick.mood, pick.text);
-  } else if (type === 'pet') {
-    appendLineChatMessage('user', '（マシロの頭をやさしくなでる）');
-    petMashiro(true);
-  } else if (type === 'status') {
-    appendLineChatMessage('user', '今の残高とペースどうかな？');
-    if (m.rakutenBalance < 0 || m.varSpentConfirmed > m.varBudgetTotal) {
-      setMashiroMoodAndSpeech('cry', `うぅっ…実は今ちょっと予算オーバー気味なのぉ…🥺 残りは ${fmtYen(m.remainingTotal)} だから、ここから一緒に引き締めよっ…？`);
-    } else if (m.rakutenBalance < 4000) {
-      setMashiroMoodAndSpeech('panic', `あわわっ💦 楽天ペイの残りが ${fmtYen(m.rakutenBalance)} になってるよっ！1日あたり ${fmtYen(m.dailyAllowance)} 以内に抑えれば大丈夫だからねっ💦`);
-    } else {
-      setMashiroMoodAndSpeech('proud', `ばっちりだよっ😏✨ 楽天ペイ残高は ${fmtYen(m.rakutenBalance)} で、1日あたり ${fmtYen(m.dailyAllowance)} まで使えるペース！完璧だねっ♪`);
+function getDefaultCardAliases() {
+  return [
+    {
+      id: 'al_manga',
+      label: 'マンガ',
+      category: '娯楽等',
+      keywords: [
+        'AMAZON DOWNLOADS',
+        'AMAZON DOVIKLOADS',
+        'ΑMAZON DOWNLOADS',
+        'GOOGLE PLAY JAPAN',
+        'GOOGLE KODANSHA',
+        'GOOGLE SQUARE ENI',
+        'GOOGLE LINE MANGA',
+        'GOOGLE KAKAO PICC',
+        'GOOGLE KAKAO PI OC'
+      ]
+    },
+    {
+      id: 'al_ranobe',
+      label: 'ラノベ',
+      category: '娯楽等',
+      keywords: [
+        'AMAZON DOWNLOADS',
+        'AMAZON DOVIKLOADS',
+        'ΑMAZON DOWNLOADS'
+      ]
+    },
+    {
+      id: 'al_kindle_unl',
+      label: 'Kindle Unlimited',
+      category: 'サブスク',
+      keywords: ['AMAZON DOWNLOADS', 'AMAZON DOVIKLOADS']
+    },
+    {
+      id: 'al_amazon',
+      label: 'Amazon',
+      category: '食費、日用品',
+      keywords: ['AMAZON CO JP', 'AMAZON.CO.JP', 'ｱﾏｿﾞﾝ']
+    },
+    {
+      id: 'al_ubereats',
+      label: 'Uber Eats',
+      category: '食費、日用品',
+      keywords: ['UBER EATS']
+    },
+    {
+      id: 'al_youtube',
+      label: 'YouTube Premium',
+      category: 'サブスク',
+      keywords: ['GOOGLE YOUTUBEPRE', 'YOUTUBE']
+    },
+    {
+      id: 'al_googleone',
+      label: 'Google One',
+      category: 'サブスク',
+      keywords: ['GOOGLE G1AI', 'GOOGLE ONE']
+    },
+    {
+      id: 'al_etc',
+      label: 'ETC・高速代',
+      category: 'ガソリン',
+      keywords: ['ETC']
     }
-  } else if (type === 'praise') {
-    appendLineChatMessage('user', '今日も頑張ったから褒めてほしいな♡');
-    const praiseLines = [
-      { mood: 'love', text: `だいきくん、今日も本当に偉いよぉ〜っ♡ いつも頑張ってくれてありがとう、だーいすきっ💖` },
-      { mood: 'shy', text: `もうっ、そんな甘えられたらボクまで照れちゃうよぉ…😳♡ ぎゅーってしてあげるから元気出してねっ♪` },
-      { mood: 'happy', text: `よ〜しよしよしっ♡ 毎日コツコツ家計簿つけてるだいきくんは、世界一かっこいい旦那さまだよっ😆✨` }
-    ];
-    const pick = praiseLines[Math.floor(Math.random() * praiseLines.length)];
-    setMashiroMoodAndSpeech(pick.mood, pick.text);
+  ];
+}
+
+function getDefaultMashiroSVG(mood = 'normal') {
+  const blush = (mood === 'shy' || mood === 'love' || mood === 'cry') ? '#ff7eb3' : '#ffb3d1';
+
+  let mouth = '<path d="M44 59 Q50 64 56 59" stroke="#d62872" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+  if (mood === 'worried' || mood === 'cry') {
+    mouth = '<path d="M44 63 Q50 58 56 63" stroke="#d62872" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+  } else if (mood === 'panic') {
+    mouth = '<ellipse cx="50" cy="61" rx="4.5" ry="3.5" fill="#ff69a5" stroke="#d62872" stroke-width="1.5"/>';
+  } else if (mood === 'proud') {
+    mouth = '<path d="M43 59 Q50 65 58 57" stroke="#d62872" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+  } else if (mood === 'happy' || mood === 'love') {
+    mouth = '<path d="M42 58 Q50 68 58 58 Z" fill="#ff69a5"/>';
+  }
+
+  let eyes = '<circle cx="38" cy="47" r="4.2" fill="#3b2832"/><circle cx="39.5" cy="45.5" r="1.4" fill="#fff"/><circle cx="62" cy="47" r="4.2" fill="#3b2832"/><circle cx="63.5" cy="45.5" r="1.4" fill="#fff"/>';
+  if (mood === 'happy' || mood === 'proud') {
+    eyes = '<path d="M33 47 Q38 41 43 47" stroke="#3b2832" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M57 47 Q62 41 67 47" stroke="#3b2832" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
+    if (mood === 'proud') {
+      eyes += '<path d="M32 39 L43 42" stroke="#3b2832" stroke-width="2.2" stroke-linecap="round"/><path d="M68 39 L57 42" stroke="#3b2832" stroke-width="2.2" stroke-linecap="round"/>';
+    }
+  } else if (mood === 'worried') {
+    eyes = '<circle cx="38" cy="47" r="4" fill="#3b2832"/><circle cx="62" cy="47" r="4" fill="#3b2832"/><path d="M32 39 L42 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M68 39 L58 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/>';
+  } else if (mood === 'panic') {
+    eyes = '<circle cx="38" cy="47" r="4.6" fill="#fff" stroke="#3b2832" stroke-width="2"/><circle cx="38" cy="47" r="2" fill="#3b2832"/><circle cx="62" cy="47" r="4.6" fill="#fff" stroke="#3b2832" stroke-width="2"/><circle cx="62" cy="47" r="2" fill="#3b2832"/><path d="M31 38 L42 41" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M69 38 L58 41" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/>';
+  } else if (mood === 'cry') {
+    eyes = '<circle cx="38" cy="47" r="4.4" fill="#3b2832"/><circle cx="39.5" cy="45" r="1.6" fill="#fff"/><circle cx="36.5" cy="49" r="1.2" fill="#93c5fd"/><circle cx="62" cy="47" r="4.4" fill="#3b2832"/><circle cx="63.5" cy="45" r="1.6" fill="#fff"/><circle cx="60.5" cy="49" r="1.2" fill="#93c5fd"/><path d="M32 39 L42 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M68 39 L58 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M33 51 Q31 57 33 61" stroke="#60a5fa" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M67 51 Q69 57 67 61" stroke="#60a5fa" stroke-width="2.2" fill="none" stroke-linecap="round"/>';
+  }
+
+  let badge = '<text x="72" y="28" font-size="14">🎀</text>';
+  if (mood === 'love') badge = '<text x="72" y="28" font-size="16">💖</text>';
+  else if (mood === 'proud') badge = '<text x="72" y="28" font-size="16">✨</text>';
+  else if (mood === 'panic') badge = '<text x="72" y="28" font-size="16">💦</text>';
+  else if (mood === 'cry') badge = '<text x="72" y="28" font-size="15">💧</text>';
+
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" fill="#fff0f6"/>
+    <path d="M20 45 C18 75, 25 92, 32 95 L68 95 C75 92, 82 75, 80 45 C80 22, 66 12, 50 12 C34 12, 20 22, 20 45 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <ellipse cx="50" cy="50" rx="23" ry="21" fill="#ffe9df"/>
+    <path d="M26 44 C28 24, 42 16, 50 16 C58 16, 72 24, 74 44 C69 34, 62 30, 56 41 C52 31, 48 31, 44 41 C38 30, 31 34, 26 44 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2"/>
+    <ellipse cx="33" cy="54" rx="4.5" ry="2.5" fill="${blush}" opacity="0.65"/>
+    <ellipse cx="67" cy="54" rx="4.5" ry="2.5" fill="${blush}" opacity="0.65"/>
+    ${eyes}
+    ${mouth}
+    ${badge}
+  </svg>`;
+}
+
+function getDefaultRoutines() {
+  return [
+    { id: 'rt_manga', icon: '📚', label: 'マンガ', store: 'マンガ', amount: 300, payment: 'クレジット', category: '娯楽等', subcat: '漫画・書籍', pinned: true },
+    { id: 'rt_ranobe', icon: '📖', label: 'ラノベ', store: 'ラノベ', amount: 750, payment: 'クレジット', category: '娯楽等', subcat: '漫画・書籍', pinned: true },
+    { id: 'rt_1', icon: '☕', label: '自販機ドリンク', store: '自販機', amount: 150, payment: '楽天ペイ', category: '食費、日用品', subcat: '自販機', pinned: true },
+    { id: 'rt_2', icon: '🍱', label: 'ほっともっと弁当', store: 'ほっともっと', amount: 650, payment: '楽天ペイ', category: '食費、日用品', subcat: '惣菜・弁当・外食', pinned: false },
+    { id: 'rt_3', icon: '🍔', label: 'マック定番セット', store: 'マクドナルド', amount: 750, payment: '楽天ペイ', category: '食費、日用品', subcat: '惣菜・弁当・外食', pinned: false },
+    { id: 'rt_4', icon: '⛽', label: 'ガソリン給油', store: 'ガソリンスタンド', amount: 3000, payment: 'クレジット', category: 'ガソリン', subcat: 'ガソリン・車関連', pinned: false }
+  ];
+}
+
+function getDefaultScheduledSubs() {
+  return [
+    { id: 'sub_1', name: 'Google Play / ゲーム課金枠', day: 5, amount: 120, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false },
+    { id: 'sub_2', name: 'YouTube Premium', day: 10, amount: 1280, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false },
+    { id: 'sub_3', name: 'Kindle Unlimited', day: 21, amount: 980, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false },
+    { id: 'sub_4', name: 'Google One (100GB)', day: 30, amount: 180, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false }
+  ];
+}
+
+function getInitialData() {
+  return {
+    currentMonth: '2026-12',
+    passcode: '',
+    images: getEmptyImagesMap(),
+    itemMemos: {},
+    cardAliases: getDefaultCardAliases(),
+    routines: getDefaultRoutines(),
+    months: {
+      '2026-12': {
+        income: { salary: 200140, bonus: 110330, other: 0 },
+        savings: { kiyo: 119138, nisa: 0 },
+        rakutenTargetPool: 35000,
+        rakutenCarryover: 0,
+        rakutenCharge: 35000,
+        scheduledSubs: getDefaultScheduledSubs(),
+        fixedCosts: [
+          { id: 'f1', name: '家賃', budget: 55000, actual: null, paid: true },
+          { id: 'f2', name: 'ネット', budget: 5154, actual: null, paid: false },
+          { id: 'f3', name: '水道', budget: 3000, actual: null, paid: false },
+          { id: 'f4', name: 'ガス', budget: 3000, actual: null, paid: false },
+          { id: 'f5', name: '電気', budget: 10000, actual: null, paid: false },
+          { id: 'f6', name: '県民共済', budget: 3000, actual: null, paid: false },
+          { id: 'f7', name: '携帯', budget: 4801, actual: null, paid: false },
+          { id: 'f8', name: 'NISA', budget: 10000, actual: null, paid: false },
+          { id: 'f9', name: '保険', budget: 7480, actual: null, paid: false },
+          { id: 'f10', name: 'その他', budget: 500, actual: null, paid: false }
+        ],
+        variableBudgets: {
+          '食費、日用品': 35000,
+          'サブスク': 3585,
+          '娯楽等': 20000,
+          '雑費': 5000,
+          'ガソリン': 3000
+        },
+        transactions: [
+          {
+            id: 'tx_init_1',
+            date: '2026-12-01',
+            category: '娯楽等',
+            store: 'タブレット',
+            amount: 22100,
+            payment: 'クレジット',
+            memo: '初期データ引継',
+            items: [{ name: 'タブレット本体', price: 22100, category: '娯楽等', subcat: 'ガジェット・趣味' }]
+          },
+          {
+            id: 'tx_init_2',
+            date: '2026-12-01',
+            category: '食費、日用品',
+            store: '自販機',
+            amount: 150,
+            payment: '楽天ペイ',
+            memo: '',
+            items: [{ name: '自販機ドリンク', price: 150, category: '食費、日用品', subcat: '自販機' }]
+          },
+          {
+            id: 'tx_init_3',
+            date: '2026-12-02',
+            category: '食費、日用品',
+            store: 'ローソン',
+            amount: 658,
+            payment: '楽天ペイ',
+            memo: '',
+            items: [{ name: 'ローソン購入分', price: 658, category: '食費、日用品', subcat: '惣菜・弁当・外食' }]
+          },
+          {
+            id: 'tx_init_4',
+            date: '2026-12-02',
+            category: '食費、日用品',
+            store: '松源',
+            amount: 3094,
+            payment: '楽天ペイ',
+            memo: '',
+            items: [{ name: '松源お買い物分', price: 3094, category: '食費、日用品', subcat: '食材（肉・魚・野菜）' }]
+          }
+        ]
+      }
+    }
+  };
+}
+
+let appData = loadData();
+let currentMood = 'normal';
+let pinBuffer = '';
+let showAllRecentTx = false;
+let expandedTxIds = new Set();
+let editingRoutineId = null;
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.months) {
+        parsed.images = { ...getEmptyImagesMap(), ...(parsed.images || {}) };
+        if (!Array.isArray(parsed.cardAliases)) {
+          parsed.cardAliases = getDefaultCardAliases();
+        }
+        if (!Array.isArray(parsed.routines)) {
+          parsed.routines = getDefaultRoutines();
+        } else {
+          parsed.routines = parsed.routines.map((r, idx) => ({
+            ...r,
+            pinned: typeof r.pinned === 'boolean' ? r.pinned : (idx < 3)
+          }));
+        }
+        Object.values(parsed.months).forEach(m => {
+          if (typeof m.rakutenTargetPool !== 'number') m.rakutenTargetPool = 35000;
+          if (typeof m.rakutenCharge !== 'number') m.rakutenCharge = 35000;
+          if (typeof m.rakutenCarryover !== 'number') {
+            m.rakutenCarryover = Math.max(0, m.rakutenTargetPool - m.rakutenCharge);
+          }
+          if (!Array.isArray(m.scheduledSubs)) m.scheduledSubs = getDefaultScheduledSubs();
+          if (Array.isArray(m.fixedCosts)) {
+            m.fixedCosts.forEach(f => {
+              if (!('actual' in f)) f.actual = null;
+            });
+          }
+        });
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  const init = getInitialData();
+  saveData(init);
+  return init;
+}
+
+function saveData(dataObj = appData) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataObj));
+  } catch (e) {
+    if (typeof showToast === 'function') {
+      showToast('⚠️ 保存容量がいっぱいかも！画像を少し減らしてね');
+    }
   }
 }
 
-function petMashiro(fromChat = false) {
-  if (!fromChat) {
-    appendLineChatMessage('user', '（なでなで♡）');
-  }
-  const lines = [
-    { mood: 'shy', text: `ふにゃっ…♡ 急に頭なでられたら照れちゃうよぉ、だいきくんっ😳` },
-    { mood: 'love', text: `えへへ…だいきくんの手、あったかくて大好きっ♡ もっと褒めてもいいんだよ？💖` },
-    { mood: 'happy', text: `わぁっ♪ ボクもだいきくんのこと、毎日すっごく応援してるからねっ！いつもありがとう♡` },
-    { mood: 'proud', text: `むふふっ、なでなでしてくれたお礼に、ボクがもっとしっかり家計管理しちゃうもんねっ😏✨` },
-    { mood: 'shy', text: `も、もうっ…そんなに優しくされたら、家計簿の計算まちがえちゃうよぉ〜っ😳💕` }
-  ];
-  const pick = lines[Math.floor(Math.random() * lines.length)];
-  setMashiroMoodAndSpeech(pick.mood, pick.text);
+function getMonthData() {
+  return appData.months[appData.currentMonth];
 }
