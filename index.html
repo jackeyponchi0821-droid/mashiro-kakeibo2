@@ -57,17 +57,21 @@
 
 <main class="container">
   <section class="mashiro-card">
-    <div class="mashiro-avatar-wrap" onclick="petMashiro()" title="タップしてマシロとおしゃべり♡">
+    <div class="mashiro-avatar-wrap" onclick="petMashiro()" title="タップしてマシロをなでなで♡">
       <div class="mashiro-avatar" id="mashiroAvatarDisplay"></div>
       <span class="mashiro-mood-badge" id="mashiroMoodLabel">にこにこ</span>
     </div>
     <div class="mashiro-speech-box">
       <div class="mashiro-name-row">
         <span class="mashiro-name">💖 専属家計サポーター・マシロ</span>
-        <span class="mashiro-tap-hint">タップで応援♡</span>
+        <span class="mashiro-tap-hint">立ち絵タップでなでなで♡</span>
       </div>
       <div class="mashiro-bubble" id="mashiroSpeech">
         だいきくん、今日も一日お疲れさまっ♡ ボクがしっかり家計を支えるから、なんでも任せてねっ♪
+      </div>
+      <div class="mashiro-action-row">
+        <button type="button" class="mashiro-talk-btn primary" onclick="chatWithMashiro()">💬 おしゃべりする</button>
+        <button type="button" class="mashiro-talk-btn" onclick="petMashiro()">💕 頭をなでる</button>
       </div>
     </div>
   </section>
@@ -441,9 +445,9 @@
     </div>
 
     <div class="card">
-      <h2 class="card-title"><span>🎀 マシロの表情イラスト設定</span></h2>
+      <h2 class="card-title"><span>🎀 マシロの表情イラスト設定（全8表情）</span></h2>
       <p style="font-size:12px;color:var(--text-sub);margin:0 0 10px 0;">
-        好きなマシロの画像をセットすると、予算状況や応援セリフに合わせて表情が変わるよっ♡（「通常・にこにこ」をセットするとホーム画面アイコンにも反映されるよ♪）
+        好きなマシロの画像をセットすると、会話や残高状況に合わせて8種類の表情が切り替わるよっ♡（「通常・にこにこ」をセットするとホーム画面アイコンにも反映されるよ♪）
       </p>
       <div class="img-slot-grid" id="mashiroImgSlots"></div>
     </div>
@@ -770,6 +774,7 @@
 </div>
 
 <script src="data.js"></script>
+<script src="dialogue.js"></script>
 <script src="logic.js"></script>
 <script src="ui.js"></script>
 </body>
