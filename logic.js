@@ -133,8 +133,8 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   });
   upcomingSubs.sort((a, b) => Number(a.day) - Number(b.day));
 
-  const varSpentProjected = varSpentConfirmed + scheduledSubsUnpaidTotal;
   const varBudgetTotal = Object.values(m.variableBudgets).reduce((s, v) => s + (Number(v) || 0), 0);
+  const varSpentProjected = varSpentConfirmed + varBudgetTotal;
 
   // 楽天ペイ：毎月35,000円になるようにチャージ
   const rakutenTargetPool = Number(m.rakutenTargetPool) || 35000;
@@ -150,7 +150,8 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const creditProjected = byPay['クレジット'] + rakutenCharge;
 
   const totalExpenseConfirmed = fixedPaidTotal + varSpentConfirmed;
-  const totalExpenseProjected = fixedEffectiveTotal + varSpentProjected;
+  const futureProjectedExpense = fixedUnpaidTotal + varBudgetTotal;
+  const totalExpenseProjected = totalExpenseConfirmed + futureProjectedExpense;
 
   // 残り使えるお金：通常収入から、家賃（初期55,000円）＋クレカ使用量（初期35,000円）を引く
   const remainingTotal = regularIncomeTotal - (rentAmount + creditProjected);
@@ -159,7 +160,7 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const daysInMonth = new Date(curY, curM, 0).getDate();
   const elapsedDays = isCurrentRealMonth ? Math.min(todayDay, daysInMonth) : daysInMonth;
   const remainingDays = isCurrentRealMonth ? Math.max(1, daysInMonth - todayDay + 1) : 1;
-  const dailyAllowance = Math.max(0, Math.floor((varBudgetTotal - varSpentProjected) / remainingDays));
+  const dailyAllowance = Math.max(0, Math.floor((varBudgetTotal - varSpentConfirmed) / remainingDays));
 
   const spendDates = new Set(m.transactions.map(t => t.date));
   let noSpendDays = 0;
@@ -199,6 +200,7 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
     creditConfirmed,
     creditProjected,
     totalExpenseConfirmed,
+    futureProjectedExpense,
     totalExpenseProjected,
     remainingTotal,
     remainingWithBonus,
