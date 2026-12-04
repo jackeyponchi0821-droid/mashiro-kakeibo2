@@ -247,48 +247,7 @@ function getInitialData() {
           '雑費': 5000,
           'ガソリン': 3000
         },
-        transactions: [
-          {
-            id: 'tx_init_1',
-            date: '2026-12-01',
-            category: '娯楽等',
-            store: 'タブレット',
-            amount: 22100,
-            payment: 'クレジット',
-            memo: '初期データ引継',
-            items: [{ name: 'タブレット本体', price: 22100, category: '娯楽等', subcat: 'ガジェット・趣味' }]
-          },
-          {
-            id: 'tx_init_2',
-            date: '2026-12-01',
-            category: '食費、日用品',
-            store: '自販機',
-            amount: 150,
-            payment: '楽天ペイ',
-            memo: '',
-            items: [{ name: '自販機ドリンク', price: 150, category: '食費、日用品', subcat: '自販機' }]
-          },
-          {
-            id: 'tx_init_3',
-            date: '2026-12-02',
-            category: '食費、日用品',
-            store: 'ローソン',
-            amount: 658,
-            payment: '楽天ペイ',
-            memo: '',
-            items: [{ name: 'ローソン購入分', price: 658, category: '食費、日用品', subcat: '惣菜・弁当・外食' }]
-          },
-          {
-            id: 'tx_init_4',
-            date: '2026-12-02',
-            category: '食費、日用品',
-            store: '松源',
-            amount: 3094,
-            payment: '楽天ペイ',
-            memo: '',
-            items: [{ name: '松源お買い物分', price: 3094, category: '食費、日用品', subcat: '食材（肉・魚・野菜）' }]
-          }
-        ]
+        transactions: []
       }
     }
   };
