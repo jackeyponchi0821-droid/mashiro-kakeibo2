@@ -1,446 +1,356 @@
 const STORAGE_KEY = 'mashiro_kakeibo_dx_v1';
 
-const MAIN_CATEGORIES = [
-  '食費、日用品',
-  '娯楽等',
-  '交際費',
-  '衣服・美容',
-  '医療・健康',
-  '交通・車',
-  'その他'
+const CATEGORY_HIERARCHY = [
+  {
+    macro: '食費',
+    icon: '🍱',
+    color: '#f2448b',
+    defaultMain: '食費、日用品',
+    subs: [
+      '食材（肉・魚・野菜）',
+      '卵・乳製品・大豆製品',
+      'お米・パン・麺類',
+      '調味料・スパイス・乾物',
+      '惣菜・弁当・外食',
+      'お菓子・デザート',
+      '飲料（スーパー・コンビニ）'
+    ]
+  },
+  {
+    macro: '日用品',
+    icon: '🧻',
+    color: '#10b981',
+    defaultMain: '食費、日用品',
+    subs: [
+      '日用消耗品',
+      '衛生・ケア用品',
+      'キッチン・洗濯用品'
+    ]
+  },
+  {
+    macro: '娯楽',
+    icon: '🎮',
+    color: '#8b5cf6',
+    defaultMain: '娯楽等',
+    subs: [
+      '漫画・書籍',
+      'ゲーム・課金',
+      'ガジェット・趣味',
+      '娯楽・お出かけ',
+      '推し活・グッズ'
+    ]
+  },
+  {
+    macro: '自販機',
+    icon: '🥤',
+    color: '#3b82f6',
+    defaultMain: '食費、日用品',
+    subs: ['自販機']
+  },
+  {
+    macro: 'その他',
+    icon: '📦',
+    color: '#f59e0b',
+    defaultMain: '雑費',
+    subs: [
+      'サブスク・アプリ',
+      'ガソリン・車関連',
+      '雑費・その他',
+      '消費税・調整'
+    ]
+  }
 ];
 
-const DEFAULT_SUBCATEGORIES = [
-  'スーパー・食材',
-  'コンビニ・軽食',
-  '外食・カフェ',
-  '日用品・消耗品',
-  '自販機',
-  '娯楽・レジャー',
-  'サブスク・アプリ',
-  '交際費・プレゼント',
-  '衣服・服飾',
-  '美容・ヘアケア',
-  '医療・薬局',
-  '交通・ガソリン・車',
-  'その他'
-];
-
-const DEFAULT_ROUTINES = [
-  { id: 'rt_1', icon: '🥤', label: '自販機ドリンク', amount: 160, store: '自販機', payment: '楽天ペイ', category: '食費、日用品', subcat: '自販機', pinned: true },
-  { id: 'rt_2', icon: 'コンビニ', label: 'コンビニおやつ', amount: 380, store: 'コンビニ', payment: '楽天ペイ', category: '食費、日用品', subcat: 'コンビニ・軽食', pinned: true },
-  { id: 'rt_3', icon: '☕', label: 'カフェ・コーヒー', amount: 550, store: 'カフェ', payment: '楽天ペイ', category: '食費、日用品', subcat: '外食・カフェ', pinned: true },
-  { id: 'rt_4', icon: '🛒', label: 'スーパー買い出し', amount: 2200, store: 'スーパー', payment: '楽天ペイ', category: '食費、日用品', subcat: 'スーパー・食材', pinned: true },
-  { id: 'rt_5', icon: '⛽', label: 'ガソリン給油', amount: 3000, store: 'ガソリンスタンド', payment: 'クレジット', category: '交通・車', subcat: '交通・ガソリン・車', pinned: true },
-  { id: 'rt_6', icon: '🍱', label: 'ランチ・お弁当', amount: 850, store: 'お弁当・食堂', payment: '楽天ペイ', category: '食費、日用品', subcat: '外食・カフェ', pinned: false },
-  { id: 'rt_7', icon: '🧴', label: '日用品・洗剤', amount: 1200, store: 'ドラッグストア', payment: '楽天ペイ', category: '食費、日用品', subcat: '日用品・消耗品', pinned: false },
-  { id: 'rt_8', icon: '🎮', label: 'ゲーム・娯楽課金', amount: 1500, store: 'ストア', payment: 'クレジット', category: '娯楽等', subcat: '娯楽・レジャー', pinned: false }
-];
-
-const DEFAULT_ALIASES = [
-  { id: 'al_1', label: '楽天ペイチャージ', category: '食費、日用品', keywords: ['楽天ペイ', 'RAKUTEN PAY', 'チャージ'] },
-  { id: 'al_2', label: 'アマゾン・ネット通販', category: '娯楽等', keywords: ['AMAZON', 'アマゾン', 'AMZN'] },
-  { id: 'al_3', label: 'ガソリン・車関連', category: '交通・車', keywords: ['ENEOS', 'エネオス', '出光', 'コスモ', 'SHELL', 'シェル'] },
-  { id: 'al_4', label: 'サブスク・サービス', category: '娯楽等', keywords: ['APPLE', 'GOOGLE', 'NETFLIX', 'YOUTUBE', 'SPOTIFY', 'ADOBE'] }
-];
+const MAIN_CATEGORIES = ['食費、日用品', 'サブスク', '娯楽等', '雑費', 'ガソリン'];
 
 const MOOD_META = {
-  normal: {
-    label: 'おつかれさま',
-    slotName: '通常・にこにこ'
-  },
-  happy: {
-    label: 'いいこいいこ',
-    slotName: '節約達成・キラキラ'
-  },
-  shy: {
-    label: 'ぎゅー',
-    slotName: '照れ・ほめられ'
-  },
-  love: {
-    label: 'ちゅ',
-    slotName: 'ご褒美・らぶらぶ'
-  },
-  proud: {
-    label: '頭なでなで',
-    slotName: '得意げ・ドヤ顔'
-  },
-  panic: {
-    label: '浪費しちゃった',
-    slotName: 'あわあわ・おろおろ'
-  },
-  worried: {
-    label: 'どうしたの？',
-    slotName: '心配・しょんぼり'
-  },
-  cry: {
-    label: '慰めて',
-    slotName: 'うるうる・泣きそう'
-  }
+  normal: { label: 'にこにこ', slotName: '🌸 通常・にこにこ' },
+  happy:  { label: 'キラキラ', slotName: '😆 節約達成・キラキラ' },
+  shy:    { label: 'てれてれ', slotName: '😳 照れ・ほめられ' },
+  love:   { label: 'らぶらぶ', slotName: '💖 ご褒美・らぶらぶ' },
+  proud:  { label: 'ドヤ顔',   slotName: '😏 得意げ・ドヤ顔' },
+  panic:  { label: 'おろおろ', slotName: '💦 あわあわ・おろおろ' },
+  worried:{ label: 'しょんぼり', slotName: '😟 心配・しょんぼり' },
+  cry:    { label: '泣きそう', slotName: '🥺 うるうる・泣きそう' }
 };
 
+function getEmptyImagesMap() {
+  return { normal: '', happy: '', shy: '', love: '', proud: '', panic: '', worried: '', cry: '' };
+}
+
+function getDefaultCardAliases() {
+  return [
+    {
+      id: 'al_manga',
+      label: 'マンガ',
+      category: '娯楽等',
+      keywords: [
+        'AMAZON DOWNLOADS',
+        'AMAZON DOVIKLOADS',
+        'ΑMAZON DOWNLOADS',
+        'GOOGLE PLAY JAPAN',
+        'GOOGLE KODANSHA',
+        'GOOGLE SQUARE ENI',
+        'GOOGLE LINE MANGA',
+        'GOOGLE KAKAO PICC',
+        'GOOGLE KAKAO PI OC'
+      ]
+    },
+    {
+      id: 'al_ranobe',
+      label: 'ラノベ',
+      category: '娯楽等',
+      keywords: [
+        'AMAZON DOWNLOADS',
+        'AMAZON DOVIKLOADS',
+        'ΑMAZON DOWNLOADS'
+      ]
+    },
+    {
+      id: 'al_kindle_unl',
+      label: 'Kindle Unlimited',
+      category: 'サブスク',
+      keywords: ['AMAZON DOWNLOADS', 'AMAZON DOVIKLOADS']
+    },
+    {
+      id: 'al_amazon',
+      label: 'Amazon',
+      category: '食費、日用品',
+      keywords: ['AMAZON CO JP', 'AMAZON.CO.JP', 'ｱﾏｿﾞﾝ']
+    },
+    {
+      id: 'al_ubereats',
+      label: 'Uber Eats',
+      category: '食費、日用品',
+      keywords: ['UBER EATS']
+    },
+    {
+      id: 'al_youtube',
+      label: 'YouTube Premium',
+      category: 'サブスク',
+      keywords: ['GOOGLE YOUTUBEPRE', 'YOUTUBE']
+    },
+    {
+      id: 'al_googleone',
+      label: 'Google One',
+      category: 'サブスク',
+      keywords: ['GOOGLE G1AI', 'GOOGLE ONE']
+    },
+    {
+      id: 'al_etc',
+      label: 'ETC・高速代',
+      category: 'ガソリン',
+      keywords: ['ETC']
+    }
+  ];
+}
+
+function getDefaultMashiroSVG(mood = 'normal') {
+  const blush = (mood === 'shy' || mood === 'love' || mood === 'cry') ? '#ff7eb3' : '#ffb3d1';
+
+  let mouth = '<path d="M44 59 Q50 64 56 59" stroke="#d62872" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+  if (mood === 'worried' || mood === 'cry') {
+    mouth = '<path d="M44 63 Q50 58 56 63" stroke="#d62872" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+  } else if (mood === 'panic') {
+    mouth = '<ellipse cx="50" cy="61" rx="4.5" ry="3.5" fill="#ff69a5" stroke="#d62872" stroke-width="1.5"/>';
+  } else if (mood === 'proud') {
+    mouth = '<path d="M43 59 Q50 65 58 57" stroke="#d62872" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+  } else if (mood === 'happy' || mood === 'love') {
+    mouth = '<path d="M42 58 Q50 68 58 58 Z" fill="#ff69a5"/>';
+  }
+
+  let eyes = '<circle cx="38" cy="47" r="4.2" fill="#3b2832"/><circle cx="39.5" cy="45.5" r="1.4" fill="#fff"/><circle cx="62" cy="47" r="4.2" fill="#3b2832"/><circle cx="63.5" cy="45.5" r="1.4" fill="#fff"/>';
+  if (mood === 'happy' || mood === 'proud') {
+    eyes = '<path d="M33 47 Q38 41 43 47" stroke="#3b2832" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M57 47 Q62 41 67 47" stroke="#3b2832" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
+    if (mood === 'proud') {
+      eyes += '<path d="M32 39 L43 42" stroke="#3b2832" stroke-width="2.2" stroke-linecap="round"/><path d="M68 39 L57 42" stroke="#3b2832" stroke-width="2.2" stroke-linecap="round"/>';
+    }
+  } else if (mood === 'worried') {
+    eyes = '<circle cx="38" cy="47" r="4" fill="#3b2832"/><circle cx="62" cy="47" r="4" fill="#3b2832"/><path d="M32 39 L42 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M68 39 L58 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/>';
+  } else if (mood === 'panic') {
+    eyes = '<circle cx="38" cy="47" r="4.6" fill="#fff" stroke="#3b2832" stroke-width="2"/><circle cx="38" cy="47" r="2" fill="#3b2832"/><circle cx="62" cy="47" r="4.6" fill="#fff" stroke="#3b2832" stroke-width="2"/><circle cx="62" cy="47" r="2" fill="#3b2832"/><path d="M31 38 L42 41" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M69 38 L58 41" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/>';
+  } else if (mood === 'cry') {
+    eyes = '<circle cx="38" cy="47" r="4.4" fill="#3b2832"/><circle cx="39.5" cy="45" r="1.6" fill="#fff"/><circle cx="36.5" cy="49" r="1.2" fill="#93c5fd"/><circle cx="62" cy="47" r="4.4" fill="#3b2832"/><circle cx="63.5" cy="45" r="1.6" fill="#fff"/><circle cx="60.5" cy="49" r="1.2" fill="#93c5fd"/><path d="M32 39 L42 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M68 39 L58 42" stroke="#3b2832" stroke-width="2" stroke-linecap="round"/><path d="M33 51 Q31 57 33 61" stroke="#60a5fa" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M67 51 Q69 57 67 61" stroke="#60a5fa" stroke-width="2.2" fill="none" stroke-linecap="round"/>';
+  }
+
+  let badge = '<text x="72" y="28" font-size="14">🎀</text>';
+  if (mood === 'love') badge = '<text x="72" y="28" font-size="16">💖</text>';
+  else if (mood === 'proud') badge = '<text x="72" y="28" font-size="16">✨</text>';
+  else if (mood === 'panic') badge = '<text x="72" y="28" font-size="16">💦</text>';
+  else if (mood === 'cry') badge = '<text x="72" y="28" font-size="15">💧</text>';
+
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" fill="#fff0f6"/>
+    <path d="M20 45 C18 75, 25 92, 32 95 L68 95 C75 92, 82 75, 80 45 C80 22, 66 12, 50 12 C34 12, 20 22, 20 45 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <ellipse cx="50" cy="50" rx="23" ry="21" fill="#ffe9df"/>
+    <path d="M26 44 C28 24, 42 16, 50 16 C58 16, 72 24, 74 44 C69 34, 62 30, 56 41 C52 31, 48 31, 44 41 C38 30, 31 34, 26 44 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2"/>
+    <ellipse cx="33" cy="54" rx="4.5" ry="2.5" fill="${blush}" opacity="0.65"/>
+    <ellipse cx="67" cy="54" rx="4.5" ry="2.5" fill="${blush}" opacity="0.65"/>
+    ${eyes}
+    ${mouth}
+    ${badge}
+  </svg>`;
+}
+
+function getDefaultRoutines() {
+  return [
+    { id: 'rt_manga', icon: '📚', label: 'マンガ', store: 'マンガ', amount: 300, payment: 'クレジット', category: '娯楽等', subcat: '漫画・書籍', pinned: true },
+    { id: 'rt_ranobe', icon: '📖', label: 'ラノベ', store: 'ラノベ', amount: 750, payment: 'クレジット', category: '娯楽等', subcat: '漫画・書籍', pinned: true },
+    { id: 'rt_1', icon: '☕', label: '自販機ドリンク', store: '自販機', amount: 150, payment: '楽天ペイ', category: '食費、日用品', subcat: '自販機', pinned: true },
+    { id: 'rt_2', icon: '🍱', label: 'ほっともっと弁当', store: 'ほっともっと', amount: 650, payment: '楽天ペイ', category: '食費、日用品', subcat: '惣菜・弁当・外食', pinned: false },
+    { id: 'rt_3', icon: '🍔', label: 'マック定番セット', store: 'マクドナルド', amount: 750, payment: '楽天ペイ', category: '食費、日用品', subcat: '惣菜・弁当・外食', pinned: false },
+    { id: 'rt_4', icon: '⛽', label: 'ガソリン給油', store: 'ガソリンスタンド', amount: 3000, payment: 'クレジット', category: 'ガソリン', subcat: 'ガソリン・車関連', pinned: false }
+  ];
+}
+
+function getDefaultScheduledSubs() {
+  return [
+    { id: 'sub_1', name: 'Google Play / ゲーム課金枠', day: 5, amount: 120, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false },
+    { id: 'sub_2', name: 'YouTube Premium', day: 10, amount: 1280, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false },
+    { id: 'sub_3', name: 'Kindle Unlimited', day: 21, amount: 980, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false },
+    { id: 'sub_4', name: 'Google One (100GB)', day: 30, amount: 180, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false }
+  ];
+}
+
+function getInitialData() {
+  return {
+    currentMonth: '2026-12',
+    passcode: '',
+    images: getEmptyImagesMap(),
+    itemMemos: {},
+    cardAliases: getDefaultCardAliases(),
+    routines: getDefaultRoutines(),
+    months: {
+      '2026-12': {
+        income: { salary: 200140, bonus: 110330, other: 0 },
+        savings: { kiyo: 119138, nisa: 0 },
+        rakutenTargetPool: 35000,
+        rakutenCarryover: 0,
+        rakutenCharge: 35000,
+        scheduledSubs: getDefaultScheduledSubs(),
+        fixedCosts: [
+          { id: 'f1', name: '家賃', budget: 55000, actual: null, paid: true },
+          { id: 'f2', name: 'ネット', budget: 5154, actual: null, paid: false },
+          { id: 'f3', name: '水道', budget: 3000, actual: null, paid: false },
+          { id: 'f4', name: 'ガス', budget: 3000, actual: null, paid: false },
+          { id: 'f5', name: '電気', budget: 10000, actual: null, paid: false },
+          { id: 'f6', name: '県民共済', budget: 3000, actual: null, paid: false },
+          { id: 'f7', name: '携帯', budget: 4801, actual: null, paid: false },
+          { id: 'f8', name: 'NISA', budget: 10000, actual: null, paid: false },
+          { id: 'f9', name: '保険', budget: 7480, actual: null, paid: false },
+          { id: 'f10', name: 'その他', budget: 500, actual: null, paid: false }
+        ],
+        variableBudgets: {
+          '食費、日用品': 35000,
+          'サブスク': 3585,
+          '娯楽等': 20000,
+          '雑費': 5000,
+          'ガソリン': 3000
+        },
+        transactions: [
+          {
+            id: 'tx_init_1',
+            date: '2026-12-01',
+            category: '娯楽等',
+            store: 'タブレット',
+            amount: 22100,
+            payment: 'クレジット',
+            memo: '初期データ引継',
+            items: [{ name: 'タブレット本体', price: 22100, category: '娯楽等', subcat: 'ガジェット・趣味' }]
+          },
+          {
+            id: 'tx_init_2',
+            date: '2026-12-01',
+            category: '食費、日用品',
+            store: '自販機',
+            amount: 150,
+            payment: '楽天ペイ',
+            memo: '',
+            items: [{ name: '自販機ドリンク', price: 150, category: '食費、日用品', subcat: '自販機' }]
+          },
+          {
+            id: 'tx_init_3',
+            date: '2026-12-02',
+            category: '食費、日用品',
+            store: 'ローソン',
+            amount: 658,
+            payment: '楽天ペイ',
+            memo: '',
+            items: [{ name: 'ローソン購入分', price: 658, category: '食費、日用品', subcat: '惣菜・弁当・外食' }]
+          },
+          {
+            id: 'tx_init_4',
+            date: '2026-12-02',
+            category: '食費、日用品',
+            store: '松源',
+            amount: 3094,
+            payment: '楽天ペイ',
+            memo: '',
+            items: [{ name: '松源お買い物分', price: 3094, category: '食費、日用品', subcat: '食材（肉・魚・野菜）' }]
+          }
+        ]
+      }
+    }
+  };
+}
+
+let appData = loadData();
 let currentMood = 'normal';
 let pinBuffer = '';
-let expandedTxIds = new Set();
 let showAllRecentTx = false;
+let expandedTxIds = new Set();
 let editingRoutineId = null;
 
-function getTodayISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function getCurrentMonthKey() {
-  return getTodayISO().slice(0, 7);
-}
-
-function getDaysInMonth(monthKey) {
-  const [y, m] = monthKey.split('-').map(Number);
-  return new Date(y, m, 0).getDate();
-}
-
-function fmtYen(n) {
-  const num = Number(n) || 0;
-  const sign = num < 0 ? '-' : '';
-  return `${sign}¥${Math.abs(Math.round(num)).toLocaleString()}`;
-}
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function createDefaultMonthData(monthKey) {
-  return {
-    monthKey,
-    income: {
-      salary: 200140,
-      bonus: 110330,
-      other: 0
-    },
-    savings: {
-      kiyo: 0,
-      nisa: 0
-    },
-    rakutenTargetPool: 35000,
-    rakutenCarryover: 0,
-    rakutenCharge: 35000,
-    variableBudgets: {
-      '食費、日用品': 35000,
-      '娯楽等': 15000,
-      '交際費': 10000,
-      '衣服・美容': 10000,
-      '医療・健康': 5000,
-      '交通・車': 10000,
-      'その他': 5000
-    },
-    fixedCosts: [
-      { id: 'f_rent', name: '家賃・住居費', budget: 45000, actual: null, paid: false },
-      { id: 'f_elec', name: '電気・ガス・水道', budget: 12000, actual: null, paid: false },
-      { id: 'f_comm', name: '通信費・スマホ', budget: 8000, actual: null, paid: false }
-    ],
-    scheduledSubs: [],
-    transactions: []
-  };
-}
-
-function createInitialAppData() {
-  const curMonth = getCurrentMonthKey();
-  return {
-    currentMonth: curMonth,
-    passcode: '',
-    routines: DEFAULT_ROUTINES.map(r => ({ ...r })),
-    cardAliases: DEFAULT_ALIASES.map(a => ({ ...a, keywords: [...a.keywords] })),
-    images: {
-      normal: '',
-      happy: '',
-      shy: '',
-      love: '',
-      proud: '',
-      panic: '',
-      worried: '',
-      cry: ''
-    },
-    months: {
-      [curMonth]: createDefaultMonthData(curMonth)
-    }
-  };
-}
-
-let appData = createInitialAppData();
-
-function ensureMonthExists(monthKey) {
-  if (!appData.months) appData.months = {};
-  if (!appData.months[monthKey]) {
-    const keys = Object.keys(appData.months).sort();
-    const prevKey = keys[keys.length - 1];
-    const base = createDefaultMonthData(monthKey);
-    if (prevKey && appData.months[prevKey]) {
-      const prev = appData.months[prevKey];
-      base.income = { ...prev.income, bonus: 0 };
-      base.savings = { ...prev.savings };
-      base.rakutenTargetPool = prev.rakutenTargetPool ?? 35000;
-      const prevMetrics = calcMonthMetrics(prevKey);
-      base.rakutenCarryover = prevMetrics ? Math.max(0, Math.round(prevMetrics.rakutenBalance)) : 0;
-      base.rakutenCharge = Math.max(0, base.rakutenTargetPool - base.rakutenCarryover);
-      base.variableBudgets = { ...prev.variableBudgets };
-      base.fixedCosts = (prev.fixedCosts || []).map(f => ({
-        ...f,
-        id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        actual: null,
-        paid: false
-      }));
-      base.scheduledSubs = (prev.scheduledSubs || []).map(s => ({
-        ...s,
-        id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        paid: false
-      }));
-    }
-    appData.months[monthKey] = base;
-  }
-  return appData.months[monthKey];
-}
-
 function loadData() {
-  const fallback = createInitialAppData();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      appData = fallback;
-      return;
-    }
-    const parsed = JSON.parse(raw);
-    appData = {
-      ...fallback,
-      ...parsed,
-      routines: Array.isArray(parsed.routines) && parsed.routines.length > 0 ? parsed.routines : fallback.routines,
-      cardAliases: Array.isArray(parsed.cardAliases) && parsed.cardAliases.length > 0 ? parsed.cardAliases : fallback.cardAliases,
-      images: { ...fallback.images, ...(parsed.images || {}) },
-      months: parsed.months && typeof parsed.months === 'object' ? parsed.months : fallback.months
-    };
-    if (!appData.currentMonth || !appData.months[appData.currentMonth]) {
-      const keys = Object.keys(appData.months).sort();
-      appData.currentMonth = keys[keys.length - 1] || getCurrentMonthKey();
-    }
-    ensureMonthExists(appData.currentMonth);
-  } catch (e) {
-    appData = fallback;
-  }
-}
-
-function saveData() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-  } catch (e) {
-    // ストレージ容量超過時などは静かに回避
-  }
-}
-
-function getMonthData(monthKey = appData.currentMonth) {
-  return ensureMonthExists(monthKey || getCurrentMonthKey());
-}
-
-function getFixedEffectiveAmount(f) {
-  if (!f) return 0;
-  if (f.actual !== null && f.actual !== undefined && f.actual !== '') {
-    return Number(f.actual) || 0;
-  }
-  return Number(f.budget) || 0;
-}
-
-function guessSubcategory(name = '', store = '', category = '') {
-  const text = `${name} ${store}`.toLowerCase();
-  if (text.includes('自販機') || text.includes('ドリンク') || text.includes('お茶') || text.includes('コーヒー')) {
-    if (store === '自販機' || text.includes('自販機')) return '自販機';
-  }
-  if (text.includes('コンビニ') || text.includes('セブン') || text.includes('ローソン') || text.includes('ファミマ')) {
-    return 'コンビニ・軽食';
-  }
-  if (text.includes('スーパー') || text.includes('食材') || text.includes('野菜') || text.includes('肉') || text.includes('牛乳')) {
-    return 'スーパー・食材';
-  }
-  if (text.includes('ランチ') || text.includes('食堂') || text.includes('定食') || text.includes('カフェ') || text.includes('外食')) {
-    return '外食・カフェ';
-  }
-  if (text.includes('ガソリン') || text.includes('給油') || text.includes('駐車') || text.includes('高速') || text.includes('電車')) {
-    return '交通・ガソリン・車';
-  }
-  if (text.includes('薬') || text.includes('病院') || text.includes('歯科') || text.includes('医療')) {
-    return '医療・薬局';
-  }
-  if (text.includes('服') || text.includes('靴') || text.includes('バッグ')) {
-    return '衣服・服飾';
-  }
-  if (text.includes('美容') || text.includes('ヘア') || text.includes('コスメ')) {
-    return '美容・ヘアケア';
-  }
-  if (category === '娯楽等') return '娯楽・レジャー';
-  if (category === '交際費') return '交際費・プレゼント';
-  if (category === '食費、日用品') return '日用品・消耗品';
-  return 'その他';
-}
-
-function getMacroForSubcat(subcat = '', category = '') {
-  if (MAIN_CATEGORIES.includes(category)) return category;
-  if (['スーパー・食材', 'コンビニ・軽食', '外食・カフェ', '日用品・消耗品', '自販機'].includes(subcat)) {
-    return '食費、日用品';
-  }
-  if (['娯楽・レジャー', 'サブスク・アプリ'].includes(subcat)) return '娯楽等';
-  if (['交際費・プレゼント'].includes(subcat)) return '交際費';
-  if (['衣服・服飾', '美容・ヘアケア'].includes(subcat)) return '衣服・美容';
-  if (['医療・薬局'].includes(subcat)) return '医療・健康';
-  if (['交通・ガソリン・車'].includes(subcat)) return '交通・車';
-  return 'その他';
-}
-
-function calcMonthMetrics(monthKey = appData.currentMonth) {
-  const m = getMonthData(monthKey);
-  const daysInMonth = getDaysInMonth(m.monthKey);
-  const todayISO = getTodayISO();
-
-  let remainingDays = daysInMonth;
-  if (todayISO.startsWith(m.monthKey)) {
-    const todayDay = Number(todayISO.split('-')[2]) || 1;
-    remainingDays = Math.max(1, daysInMonth - todayDay + 1);
-  } else if (m.monthKey < todayISO.slice(0, 7)) {
-    remainingDays = 1;
-  }
-
-  const salaryAmount = Number(m.income?.salary) || 0;
-  const bonusAmount = Number(m.income?.bonus) || 0;
-  const otherIncome = Number(m.income?.other) || 0;
-  const regularIncomeTotal = salaryAmount + otherIncome;
-  const totalIncomeAll = regularIncomeTotal + bonusAmount;
-
-  const savingsTotal = (Number(m.savings?.kiyo) || 0) + (Number(m.savings?.nisa) || 0);
-
-  let fixedPaidTotal = 0;
-  let fixedUnpaidTotal = 0;
-  (m.fixedCosts || []).forEach(f => {
-    const amt = getFixedEffectiveAmount(f);
-    if (f.paid) fixedPaidTotal += amt;
-    else fixedUnpaidTotal += amt;
-  });
-  const fixedTotalProjected = fixedPaidTotal + fixedUnpaidTotal;
-
-  const varByCat = {};
-  MAIN_CATEGORIES.forEach(c => { varByCat[c] = 0; });
-
-  const byPay = {
-    '楽天ペイ': 0,
-    'クレジット': 0,
-    '現金': 0,
-    'ペイペイ': 0
-  };
-
-  let varSpentConfirmed = 0;
-  const spentDateSet = new Set();
-
-  (m.transactions || []).forEach(tx => {
-    const amt = Number(tx.amount) || 0;
-    varSpentConfirmed += amt;
-    if (tx.date) spentDateSet.add(tx.date);
-
-    const payKey = tx.payment || '現金';
-    byPay[payKey] = (byPay[payKey] || 0) + amt;
-
-    if (Array.isArray(tx.items) && tx.items.length > 0) {
-      tx.items.forEach(it => {
-        const cat = MAIN_CATEGORIES.includes(it.category) ? it.category : (MAIN_CATEGORIES.includes(tx.category) ? tx.category : 'その他');
-        varByCat[cat] = (varByCat[cat] || 0) + (Number(it.price) || 0);
-      });
-    } else {
-      const cat = MAIN_CATEGORIES.includes(tx.category) ? tx.category : 'その他';
-      varByCat[cat] = (varByCat[cat] || 0) + amt;
-    }
-  });
-
-  const todayDayNum = todayISO.startsWith(m.monthKey) ? Number(todayISO.split('-')[2]) : daysInMonth;
-  let noSpendDays = 0;
-  for (let d = 1; d <= todayDayNum; d++) {
-    const iso = `${m.monthKey}-${String(d).padStart(2, '0')}`;
-    if (!spentDateSet.has(iso)) noSpendDays += 1;
-  }
-
-  const upcomingSubs = [];
-  let upcomingSubTotal = 0;
-  (m.scheduledSubs || []).forEach(sub => {
-    if (!sub.paid) {
-      const amt = Number(sub.amount) || 0;
-      upcomingSubTotal += amt;
-      let diffDays = null;
-      if (todayISO.startsWith(m.monthKey)) {
-        diffDays = Number(sub.day) - todayDayNum;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.months) {
+        parsed.images = { ...getEmptyImagesMap(), ...(parsed.images || {}) };
+        if (!Array.isArray(parsed.cardAliases)) {
+          parsed.cardAliases = getDefaultCardAliases();
+        }
+        if (!Array.isArray(parsed.routines)) {
+          parsed.routines = getDefaultRoutines();
+        } else {
+          parsed.routines = parsed.routines.map((r, idx) => ({
+            ...r,
+            pinned: typeof r.pinned === 'boolean' ? r.pinned : (idx < 3)
+          }));
+        }
+        Object.values(parsed.months).forEach(m => {
+          if (typeof m.rakutenTargetPool !== 'number') m.rakutenTargetPool = 35000;
+          if (typeof m.rakutenCharge !== 'number') m.rakutenCharge = 35000;
+          if (typeof m.rakutenCarryover !== 'number') {
+            m.rakutenCarryover = Math.max(0, m.rakutenTargetPool - m.rakutenCharge);
+          }
+          if (!Array.isArray(m.scheduledSubs)) m.scheduledSubs = getDefaultScheduledSubs();
+          if (Array.isArray(m.fixedCosts)) {
+            m.fixedCosts.forEach(f => {
+              if (!('actual' in f)) f.actual = null;
+            });
+          }
+        });
+        return parsed;
       }
-      upcomingSubs.push({ ...sub, diffDays });
     }
-  });
-
-  const varBudgetTotal = MAIN_CATEGORIES.reduce((s, c) => s + (Number(m.variableBudgets?.[c]) || 0), 0);
-  const varSpentProjected = varSpentConfirmed + upcomingSubTotal;
-
-  const totalExpenseConfirmed = fixedPaidTotal + varSpentConfirmed;
-  const totalExpenseProjected = fixedTotalProjected + varSpentProjected;
-
-  const remainingTotal = regularIncomeTotal - savingsTotal - totalExpenseProjected;
-
-  const rakutenTargetPool = Number(m.rakutenTargetPool) || 0;
-  const rakutenCarryover = Number(m.rakutenCarryover) || 0;
-  const rakutenCharge = Number(m.rakutenCharge) || 0;
-  const rakutenAvailable = rakutenCarryover + rakutenCharge;
-  const rakutenSpentConfirmed = byPay['楽天ペイ'] || 0;
-  const rakutenBalance = rakutenAvailable - rakutenSpentConfirmed;
-
-  const creditConfirmed = (byPay['クレジット'] || 0) + rakutenCharge;
-  const upcomingCardSubs = upcomingSubs
-    .filter(s => s.payment === 'クレジット')
-    .reduce((s, x) => s + (Number(x.amount) || 0), 0);
-  const creditProjected = creditConfirmed + upcomingCardSubs;
-
-  const varBudgetRemaining = Math.max(0, varBudgetTotal - varSpentProjected);
-  const dailyAllowance = remainingDays > 0 ? Math.max(0, Math.round(varBudgetRemaining / remainingDays)) : 0;
-
-  return {
-    monthKey: m.monthKey,
-    daysInMonth,
-    remainingDays,
-    salaryAmount,
-    bonusAmount,
-    otherIncome,
-    regularIncomeTotal,
-    totalIncomeAll,
-    savingsTotal,
-    fixedCosts: m.fixedCosts || [],
-    fixedPaidTotal,
-    fixedUnpaidTotal,
-    fixedTotalProjected,
-    transactions: m.transactions || [],
-    varByCat,
-    varSpentConfirmed,
-    varSpentProjected,
-    varBudgetTotal,
-    byPay,
-    noSpendDays,
-    upcomingSubs,
-    upcomingSubTotal,
-    totalExpenseConfirmed,
-    totalExpenseProjected,
-    remainingTotal,
-    rakutenTargetPool,
-    rakutenCarryover,
-    rakutenCharge,
-    rakutenAvailable,
-    rakutenSpentConfirmed,
-    rakutenBalance,
-    creditConfirmed,
-    creditProjected,
-    dailyAllowance,
-    variableBudgets: m.variableBudgets || {}
-  };
+  } catch (e) {}
+  const init = getInitialData();
+  saveData(init);
+  return init;
 }
 
-loadData();
+function saveData(dataObj = appData) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataObj));
+  } catch (e) {
+    if (typeof showToast === 'function') {
+      showToast('⚠️ 保存容量がいっぱいかも！画像を少し減らしてね');
+    }
+  }
+}
+
+function getMonthData() {
+  return appData.months[appData.currentMonth];
+}
