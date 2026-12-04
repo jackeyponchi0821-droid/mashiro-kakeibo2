@@ -155,7 +155,7 @@ function renderHomeKPIs(m) {
       <div class="kpi-label">💖 残り使えるお金（見込）</div>
       <div class="kpi-value">${fmtYen(m.remainingTotal)}</div>
       <div class="dual-pill-box">
-        通常収入 ${fmtYen(m.regularIncomeTotal)} − 貯蓄 ${fmtYen(m.savingsTotal)}
+        通常収入 ${fmtYen(m.regularIncomeTotal)} − 見込み支出 ${fmtYen(m.totalExpenseProjected)}
       </div>
       ${bonusNote}
     </div>
