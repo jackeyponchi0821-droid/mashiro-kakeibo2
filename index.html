@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261205">
 </head>
 <body>
 
@@ -56,7 +56,7 @@
 </header>
 
 <main class="container">
-  <!-- LINEトーク風 マシロ会話ルーム -->
+  <!-- LINEトーク風 マシロ大型立ち絵＆会話ルーム -->
   <section class="line-room-card">
     <div class="line-room-header">
       <div class="line-header-left">
@@ -260,7 +260,7 @@
           <input type="number" id="incSalary" class="input">
         </div>
         <div class="form-group">
-          <label class="form-label">賞与（円）</label>
+          <label class="form-label">賞与（円・残り使えるお金には別枠扱い）</label>
           <input type="number" id="incBonus" class="input">
         </div>
       </div>
@@ -635,6 +635,17 @@
   </div>
 </div>
 
+<div id="rakutenDetailModal" class="overlay" onclick="closeModalOnBg(event, 'rakutenDetailModal')">
+  <div class="modal" style="max-width:480px;">
+    <h3 class="card-title">
+      <span>📱 今月の楽天ペイ利用履歴＆残高内訳</span>
+      <button class="icon-btn" onclick="closeModal('rakutenDetailModal')">✕ 閉じる</button>
+    </h3>
+    <div id="rakutenDetailContent"></div>
+    <button class="btn btn-primary" style="margin-top:8px;" onclick="closeModal('rakutenDetailModal')">閉じる♡</button>
+  </div>
+</div>
+
 <div id="creditCardDetailModal" class="overlay" onclick="closeModalOnBg(event, 'creditCardDetailModal')">
   <div class="modal" style="max-width:480px;">
     <h3 class="card-title">
@@ -787,9 +798,17 @@
   </div>
 </div>
 
-<script src="data.js"></script>
-<script src="dialogue.js"></script>
-<script src="logic.js"></script>
-<script src="ui.js"></script>
+<script>
+window.onerror = function(msg, src, line) {
+  var speech = document.getElementById('mashiroSpeech');
+  if (speech) {
+    speech.innerHTML = '⚠️ 読み込みエラー：' + msg + ' (' + (src || '').split('/').pop() + ':' + line + ')';
+  }
+};
+</script>
+<script src="data.js?v=20261205"></script>
+<script src="dialogue.js?v=20261205"></script>
+<script src="logic.js?v=20261205"></script>
+<script src="ui.js?v=20261205"></script>
 </body>
 </html>
