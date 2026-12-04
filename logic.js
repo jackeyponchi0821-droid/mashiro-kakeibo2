@@ -42,7 +42,7 @@ function guessSubcategory(itemName, storeName = '', mainCategory = '') {
   if (/自販機/.test(text)) return '自販機';
   if (/ティッシュ|トイレット|洗剤|シャンプー|ボディソープ|歯磨き|歯ブラシ|ラップ|ゴミ袋|スポンジ|柔軟剤|漂白剤|ウェット|綿棒|マスク|カイロ/.test(text)) {
     if (/シャンプー|歯|ボディ|マスク|カイロ|綿棒/.test(text)) return '衛生・ケア用品';
-    if (/洗剤|スポンジ|ラップ|柔軟剤|漂白/.test(text)) return 'キッチン・洗濯用品';
+    if (/洗剤|スポンジ|ラップ|柔軟剤|漂白剤/.test(text)) return 'キッチン・洗濯用品';
     return '日用消耗品';
   }
   if (/豚|牛|鶏|ミンチ|挽肉|鮭|さば|マグロ|刺身|野菜|キャベツ|たまねぎ|玉ねぎ|じゃがいも|人参|にんじん|もやし|きのこ|トマト|レタス|りんご|バナナ/.test(text)) return '食材（肉・魚・野菜）';
@@ -71,7 +71,11 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const m = appData.months[monthKey];
   if (!m) return null;
 
-  const incomeTotal = (Number(m.income.salary) || 0) + (Number(m.income.bonus) || 0) + (Number(m.income.other) || 0);
+  const salaryAmount = Number(m.income.salary) || 0;
+  const bonusAmount = Number(m.income.bonus) || 0;
+  const otherIncomeAmount = Number(m.income.other) || 0;
+  const regularIncomeTotal = salaryAmount + otherIncomeAmount;
+  const incomeTotal = regularIncomeTotal + bonusAmount;
   const savingsTotal = (Number(m.savings.kiyo) || 0) + (Number(m.savings.nisa) || 0);
 
   const fixedBudgetTotal = m.fixedCosts.reduce((s, f) => s + (Number(f.budget) || 0), 0);
@@ -106,7 +110,6 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   let scheduledSubsTotal = 0;
   let scheduledSubsUnpaidTotal = 0;
   const upcomingSubs = [];
-  const todayStr = getTodayISO();
   const [curY, curM] = monthKey.split('-').map(Number);
   const todayDate = new Date();
   const isCurrentRealMonth = (todayDate.getFullYear() === curY && (todayDate.getMonth() + 1) === curM);
@@ -137,12 +140,17 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const rakutenSpentConfirmed = byPay['楽天ペイ'] - subs.filter(s => !s.paid && s.payment === '楽天ペイ').reduce((a, b) => a + (Number(b.amount) || 0), 0);
   const rakutenBalance = rakutenAvailable - rakutenSpentConfirmed;
 
-  const creditConfirmed = byPay['クレジット'] - subs.filter(s => !s.paid && s.payment === 'クレジット').reduce((a, b) => a + (Number(b.amount) || 0), 0);
-  const creditProjected = byPay['クレジット'];
+  // クレカ利用額に楽天ペイの今月チャージ額を自動合算
+  const creditTxConfirmed = byPay['クレジット'] - subs.filter(s => !s.paid && s.payment === 'クレジット').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+  const creditConfirmed = creditTxConfirmed + rakutenCharge;
+  const creditProjected = byPay['クレジット'] + rakutenCharge;
 
   const totalExpenseConfirmed = fixedPaidTotal + varSpentConfirmed;
   const totalExpenseProjected = fixedEffectiveTotal + varSpentProjected;
-  const remainingTotal = incomeTotal - savingsTotal - totalExpenseProjected;
+
+  // 「残り使えるお金」は賞与を除いた通常収入ベースで算出
+  const remainingTotal = regularIncomeTotal - savingsTotal - totalExpenseProjected;
+  const remainingWithBonus = incomeTotal - savingsTotal - totalExpenseProjected;
 
   const daysInMonth = new Date(curY, curM, 0).getDate();
   const elapsedDays = isCurrentRealMonth ? Math.min(todayDay, daysInMonth) : daysInMonth;
@@ -158,6 +166,10 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
 
   return {
     monthKey,
+    salaryAmount,
+    bonusAmount,
+    otherIncomeAmount,
+    regularIncomeTotal,
     incomeTotal,
     savingsTotal,
     fixedBudgetTotal,
@@ -178,11 +190,13 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
     rakutenAvailable,
     rakutenSpentConfirmed,
     rakutenBalance,
+    creditTxConfirmed,
     creditConfirmed,
     creditProjected,
     totalExpenseConfirmed,
     totalExpenseProjected,
     remainingTotal,
+    remainingWithBonus,
     daysInMonth,
     elapsedDays,
     remainingDays,
@@ -621,7 +635,7 @@ function ensureMonthExists(monthKey) {
   const suggestedCharge = Math.max(0, targetPool - carry);
 
   appData.months[monthKey] = {
-    income: prev ? { ...prev.income } : { salary: 200000, bonus: 0, other: 0 },
+    income: prev ? { ...prev.income, bonus: 0 } : { salary: 200000, bonus: 0, other: 0 },
     savings: prev ? { ...prev.savings } : { kiyo: 100000, nisa: 0 },
     rakutenTargetPool: targetPool,
     rakutenCarryover: carry,
@@ -675,15 +689,16 @@ function buildSheetRows(type) {
   } else {
     const rows = [
       ['対象年月', m.monthKey],
-      ['収入合計', m.incomeTotal],
+      ['通常収入合計（賞与除く）', m.regularIncomeTotal],
+      ['賞与（別枠）', m.bonusAmount],
       ['貯蓄合計', m.savingsTotal],
       ['固定費合計（実績・見込）', m.fixedEffectiveTotal],
       ['変動費予算合計', m.varBudgetTotal],
       ['変動費支出合計（確定）', m.varSpentConfirmed],
       ['変動費支出合計（予定込）', m.varSpentProjected],
       ['楽天ペイ残高', m.rakutenBalance],
-      ['クレカ使用額（予定込）', m.creditProjected],
-      ['残り使えるお金', m.remainingTotal],
+      ['クレカ使用額（楽天チャージ・予定込）', m.creditProjected],
+      ['残り使えるお金（通常収入ベース）', m.remainingTotal],
       ['', ''],
       ['ジャンル別内訳', '予算', '支出（予定込）', '残り']
     ];
