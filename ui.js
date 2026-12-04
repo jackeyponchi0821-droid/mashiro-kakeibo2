@@ -3,6 +3,10 @@ let currentBreakdownFilter = 'ALL';
 let selectedCalendarDate = null;
 let routinePickerContext = 'home';
 let routinePickerFilter = 'ALL';
+let editingRoutineId = null;
+let showAllRecentTx = false;
+let expandedTxIds = new Set();
+let pinBuffer = '';
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -78,7 +82,7 @@ function switchMonth(monthKey) {
   saveData();
   renderAll();
   const m = calcMonthMetrics();
-  updateMashiroMoodByMetrics(m);
+  if (typeof updateMashiroMoodByMetrics === 'function') updateMashiroMoodByMetrics(m);
 }
 
 function openNewMonthModal() {
@@ -112,7 +116,9 @@ function createNewMonth() {
   saveData();
   closeModal('newMonthModal');
   renderAll();
-  setMashiroMoodAndSpeech('happy', `${val.replace('-', '年')}月の新しい家計簿を作ったよっ♡ 今月も一緒に楽しくやりくりしようねっ♪`);
+  if (typeof setMashiroMoodAndSpeech === 'function') {
+    setMashiroMoodAndSpeech('happy', `${val.replace('-', '年')}月の新しい家計簿を作ったよっ♡ 今月も一緒に楽しくやりくりしようねっ♪`);
+  }
   showToast(`📅 ${val} の家計簿を作成したよっ！`);
 }
 
@@ -215,7 +221,9 @@ function quickRecordRoutine(id) {
   });
   saveData();
   renderAll();
-  setMashiroMoodAndSpeech('happy', `${r.icon || '⚡'}「${r.label}」（${fmtYen(r.amount)}）をワンタップで記録したよっ♡ 楽ちんだねっ♪`);
+  if (typeof setMashiroMoodAndSpeech === 'function') {
+    setMashiroMoodAndSpeech('happy', `${r.icon || '⚡'}「${r.label}」（${fmtYen(r.amount)}）をワンタップで記録したよっ♡ 楽ちんだねっ♪`);
+  }
   showToast(`⚡ ${r.label}（${fmtYen(r.amount)}）を記録したよっ！`);
 }
 
@@ -742,7 +750,9 @@ function saveManualTransaction() {
   addManualItemRow();
 
   renderAll();
-  setMashiroMoodAndSpeech('happy', `${store}での支出（${fmtYen(totalAmount)}）をしっかり記録したよっ♡ お疲れさまっ♪`);
+  if (typeof setMashiroMoodAndSpeech === 'function') {
+    setMashiroMoodAndSpeech('happy', `${store}での支出（${fmtYen(totalAmount)}）をしっかり記録したよっ♡ お疲れさまっ♪`);
+  }
   switchTab('home');
   showToast(`💖 ${store}（${fmtYen(totalAmount)}）を登録したよっ！`);
 }
@@ -1186,7 +1196,7 @@ function addCardAliasRule() {
   document.getElementById('newAliasLabel').value = '';
   document.getElementById('newAliasKeywords').value = '';
   renderAliasManageList();
-  runCardReconciliation();
+  if (typeof runCardReconciliation === 'function') runCardReconciliation();
   showToast(`🏷️ 別名ルール「${label}」を追加したよっ！`);
 }
 
@@ -1194,7 +1204,7 @@ function deleteCardAlias(id) {
   appData.cardAliases = (appData.cardAliases || []).filter(a => a.id !== id);
   saveData();
   renderAliasManageList();
-  runCardReconciliation();
+  if (typeof runCardReconciliation === 'function') runCardReconciliation();
 }
 
 function renderAnalyticsAll() {
@@ -1480,14 +1490,14 @@ function renderExportTab() {
   if (lbl) lbl.textContent = appData.currentMonth;
 
   const slotGrid = document.getElementById('mashiroImgSlots');
-  if (!slotGrid) return;
+  if (!slotGrid || typeof MOOD_META === 'undefined') return;
 
   slotGrid.innerHTML = Object.entries(MOOD_META).map(([moodKey, meta]) => {
     const imgSrc = appData.images[moodKey];
     return `
       <div class="img-slot">
         <div class="img-slot-preview">
-          ${imgSrc ? `<img src="${imgSrc}" alt="${escapeHtml(meta.label)}">` : getDefaultMashiroSVG(moodKey)}
+          ${imgSrc ? `<img src="${imgSrc}" alt="${escapeHtml(meta.label)}">` : (typeof getDefaultMashiroSVG === 'function' ? getDefaultMashiroSVG(moodKey) : '')}
         </div>
         <div style="font-size:11px;font-weight:800;margin-bottom:5px;">${escapeHtml(meta.slotName)}</div>
         <div style="display:flex;gap:4px;justify-content:center;">
@@ -1524,7 +1534,9 @@ function handleMashiroImageUpload(moodKey, event) {
       appData.images[moodKey] = canvas.toDataURL('image/png', 0.9);
       saveData();
       renderExportTab();
-      setMashiroMoodAndSpeech(moodKey, `${MOOD_META[moodKey].slotName} の新しいイラストをセットしたよっ♡ どうかな、似合ってる？♪`);
+      if (typeof setMashiroMoodAndSpeech === 'function') {
+        setMashiroMoodAndSpeech(moodKey, `${MOOD_META[moodKey].slotName} の新しいイラストをセットしたよっ♡ どうかな、似合ってる？♪`);
+      }
       updateAppIcons();
       showToast('🎀 マシロのイラストを保存したよっ！');
     };
@@ -1537,7 +1549,9 @@ function clearMashiroImage(moodKey) {
   appData.images[moodKey] = '';
   saveData();
   renderExportTab();
-  setMashiroMoodAndSpeech(currentMood, '', { skipChat: true });
+  if (typeof setMashiroMoodAndSpeech === 'function') {
+    setMashiroMoodAndSpeech(currentMood, '', { skipChat: true });
+  }
   showToast('イラストをリセットしたよっ');
 }
 
@@ -1581,7 +1595,7 @@ function checkInitialLock() {
   if (av) {
     av.innerHTML = appData.images.normal
       ? `<img src="${appData.images.normal}" style="width:100%;height:100%;object-fit:cover;">`
-      : getDefaultMashiroSVG('normal');
+      : (typeof getDefaultMashiroSVG === 'function' ? getDefaultMashiroSVG('normal') : '');
   }
   screen.classList.add('show');
 }
@@ -1624,5 +1638,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initManualForm();
   renderAll();
   const m = calcMonthMetrics();
-  if (m) updateMashiroMoodByMetrics(m);
+  if (m && typeof updateMashiroMoodByMetrics === 'function') {
+    updateMashiroMoodByMetrics(m);
+  }
 });
