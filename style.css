@@ -334,6 +334,37 @@ body {
   transform: scale(0.94);
 }
 
+.mood-exact-bar {
+  background: #fff9fc;
+  border-top: 1px dashed var(--pink-200);
+  padding: 6px 10px 8px;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mood-exact-bar::-webkit-scrollbar { display: none; }
+
+.mood-exact-btn {
+  flex-shrink: 0;
+  background: #ffffff;
+  border: 1px solid var(--pink-200);
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.mood-exact-btn.active {
+  background: var(--pink-500);
+  border-color: var(--pink-500);
+  color: #ffffff;
+}
+.mood-exact-btn:active { transform: scale(0.95); }
+
 @media (min-width: 640px) {
   .line-stage {
     min-height: 250px;
