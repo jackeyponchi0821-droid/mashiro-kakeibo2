@@ -7,6 +7,7 @@ let editingRoutineId = null;
 let showAllRecentTx = false;
 let expandedTxIds = new Set();
 let pinBuffer = '';
+let parsedReceiptDraft = null;
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -652,15 +653,131 @@ function deleteTransaction(id) {
   showToast('🗑️ 支出履歴を削除したよっ');
 }
 
+/* ===== レシート文章一括読込＆AI指示文コピー ===== */
+function copyAiPrompt(type) {
+  const promptText = type === 'card'
+    ? `このクレジットカード利用明細の画像（またはテキスト）を読み取って、1行ごとに以下の形式で出力してください。余計な説明は不要です。\n\n日付(YYYY-MM-DD) | 利用店名 | 金額(数字のみ)\n例：\n2026-12-01 | AMAZON DOWNLOADS | 750`
+    : `このレシート（または注文履歴）の画像から日付・店名・支払方法・各商品の金額とジャンルを読み取り、以下の【レシート記録】フォーマットで出力してください。余計な説明は不要です。\n\n【レシート記録】\n日付: YYYY-MM-DD\n店名: （店名）\n支払: （楽天ペイ / クレジット / 現金 / ペイペイ のいずれか）\n---\n・商品名 | 金額(数字のみ) | 大分類(食費、日用品 / ガソリン / 娯楽等 / 雑費 / サブスク) | 細分類`;
+  navigator.clipboard?.writeText(promptText).then(() => {
+    showToast('📋 AI指示文をコピーしたよっ！別チャットに貼って使ってね♡');
+  }).catch(() => {
+    showToast('📋 コピーできなかったみたい…もう一度押してみてねっ');
+  });
+}
+
+function fillSampleReceipt() {
+  const today = getTodayISO();
+  const sample = `【レシート記録】\n日付: ${today}\n店名: 松源\n支払: 楽天ペイ\n---\n・国産豚こま切れ | 580 | 食費、日用品 | 食材（肉・魚・野菜）\n・たまご10個入り | 248 | 食費、日用品 | 食材（肉・魚・野菜）\n・ボックスティッシュ5箱 | 328 | 食費、日用品 | 日用品・消耗品`;
+  document.getElementById('receiptTextInput').value = sample;
+  previewReceiptText();
+}
+
+function clearReceiptText() {
+  document.getElementById('receiptTextInput').value = '';
+  document.getElementById('receiptPreviewBox').style.display = 'none';
+  parsedReceiptDraft = null;
+}
+
+function parseReceiptBlock(rawText) {
+  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let date = getTodayISO();
+  let store = 'お買い物';
+  let payment = '楽天ペイ';
+  const items = [];
+
+  lines.forEach(line => {
+    if (/^日付[:：]/.test(line)) {
+      const m = line.match(/(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/);
+      if (m) date = `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+    } else if (/^店名[:：]/.test(line)) {
+      store = line.replace(/^店名[:：]\s*/, '').trim() || store;
+    } else if (/^支払[:：]/.test(line)) {
+      const p = line.replace(/^支払[:：]\s*/, '').trim();
+      if (p.includes('楽天')) payment = '楽天ペイ';
+      else if (p.includes('クレ') || p.includes('カード')) payment = 'クレジット';
+      else if (p.includes('ペイペイ') || p.includes('PayPay')) payment = 'ペイペイ';
+      else if (p.includes('現金')) payment = '現金';
+      else payment = p;
+    } else if (line.includes('|')) {
+      const parts = line.replace(/^[・\-\*]\s*/, '').split('|').map(s => s.trim());
+      const name = parts[0] || store;
+      const price = parseInt(String(parts[1] || '0').replace(/[^\d\-]/g, ''), 10) || 0;
+      const catRaw = parts[2] || '食費、日用品';
+      const category = MAIN_CATEGORIES.includes(catRaw) ? catRaw : '食費、日用品';
+      const subcat = parts[3] || guessSubcategory(name, store, category);
+      if (price !== 0) items.push({ name, price, category, subcat });
+    }
+  });
+
+  if (items.length === 0) return null;
+  const total = items.reduce((s, it) => s + it.price, 0);
+  return { date, store, payment, items, total };
+}
+
+function previewReceiptText() {
+  const txt = document.getElementById('receiptTextInput').value;
+  const box = document.getElementById('receiptPreviewBox');
+  const parsed = parseReceiptBlock(txt);
+  parsedReceiptDraft = parsed;
+  if (!parsed) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="font-weight:800;font-size:13px;color:var(--pink-600);margin-bottom:6px;">
+      ✨ 読込プレビュー：${escapeHtml(parsed.date)} ／ ${escapeHtml(parsed.store)}（${escapeHtml(parsed.payment)}）
+    </div>
+    ${parsed.items.map(it => `
+      <div class="subitem-line">
+        <span>・${escapeHtml(it.name)} <span class="badge">${escapeHtml(it.subcat)}</span></span>
+        <b>${fmtYen(it.price)}</b>
+      </div>
+    `).join('')}
+    <div style="text-align:right;font-weight:800;font-size:15px;color:var(--pink-600);margin-top:6px;">
+      合計：${fmtYen(parsed.total)}（${parsed.items.length}品）
+    </div>
+  `;
+}
+
+function commitReceiptText() {
+  if (!parsedReceiptDraft) previewReceiptText();
+  if (!parsedReceiptDraft) {
+    showToast('⚠️ 読み取れる商品行が見つからないよ〜');
+    return;
+  }
+  const d = parsedReceiptDraft;
+  const targetMonth = d.date.slice(0, 7);
+  if (!appData.months[targetMonth]) ensureMonthExists(targetMonth);
+  appData.currentMonth = targetMonth;
+
+  appData.months[targetMonth].transactions.unshift({
+    id: 'tx_' + Date.now(),
+    date: d.date,
+    store: d.store,
+    amount: d.total,
+    payment: d.payment,
+    category: d.items[0].category,
+    memo: 'レシート一括読込',
+    items: d.items
+  });
+
+  saveData();
+  clearReceiptText();
+  renderAll();
+  if (typeof setMashiroMoodAndSpeech === 'function') {
+    setMashiroMoodAndSpeech('happy', `${d.store}のレシート（${d.items.length}品・合計${fmtYen(d.total)}）をバッチリ登録したよっ♡`);
+  }
+  switchTab('home');
+  showToast(`💖 ${d.store}（${fmtYen(d.total)}）を登録したよっ！`);
+}
+
+/* ===== 手入力フォーム ===== */
 function initManualForm() {
   const dateEl = document.getElementById('manDate');
-  if (dateEl && !dateEl.value) {
-    dateEl.value = getTodayISO();
-  }
+  if (dateEl && !dateEl.value) dateEl.value = getTodayISO();
   const container = document.getElementById('manualItemsContainer');
-  if (container && container.children.length === 0) {
-    addManualItemRow();
-  }
+  if (container && container.children.length === 0) addManualItemRow();
 }
 
 function setStoreChip(name) {
@@ -671,8 +788,7 @@ function setStoreChip(name) {
 function syncSubcatFromStoreInput() {
   const store = document.getElementById('manStore').value;
   if (!store) return;
-  const rows = document.querySelectorAll('#manualItemsContainer .man-item-row');
-  rows.forEach(row => {
+  document.querySelectorAll('#manualItemsContainer .man-item-row').forEach(row => {
     const nameInput = row.querySelector('.man-it-name');
     const catSel = row.querySelector('.man-it-cat');
     const subInput = row.querySelector('.man-it-sub');
@@ -717,9 +833,7 @@ function saveManualTransaction() {
     const price = parseInt(row.querySelector('.man-it-price').value, 10) || 0;
     const category = row.querySelector('.man-it-cat').value;
     const subcat = row.querySelector('.man-it-sub').value.trim() || guessSubcategory(name, store, category);
-    if (price !== 0) {
-      items.push({ name, price, category, subcat });
-    }
+    if (price !== 0) items.push({ name, price, category, subcat });
   });
 
   if (items.length === 0) {
@@ -773,7 +887,6 @@ function openEditTxModal(txId) {
     ? tx.items
     : [{ name: tx.store, price: tx.amount, category: tx.category, subcat: guessSubcategory(tx.store, tx.store, tx.category) }];
   list.forEach(it => addEditTxItemRow(it));
-
   document.getElementById('editTxModal').classList.add('show');
 }
 
@@ -906,11 +1019,8 @@ function updateFixedAmount(id, field, val) {
   const raw = getMonthData();
   const f = raw.fixedCosts.find(x => x.id === id);
   if (!f) return;
-  if (field === 'budget') {
-    f.budget = Number(val) || 0;
-  } else {
-    f.actual = val === '' ? null : (Number(val) || 0);
-  }
+  if (field === 'budget') f.budget = Number(val) || 0;
+  else f.actual = val === '' ? null : (Number(val) || 0);
   saveData();
   renderAll();
 }
@@ -963,9 +1073,8 @@ function addScheduledSub() {
 function toggleScheduledSubPaid(id, checked) {
   const sub = (getMonthData().scheduledSubs || []).find(s => s.id === id);
   if (!sub) return;
-  if (checked && !sub.paid) {
-    markScheduledSubPaid(id);
-  } else {
+  if (checked && !sub.paid) markScheduledSubPaid(id);
+  else {
     sub.paid = checked;
     saveData();
     renderAll();
@@ -1166,6 +1275,83 @@ function openCardReconcileFromHome() {
   switchAnalyticsView('card');
 }
 
+/* ===== クレカ明細照合＆別名辞書 ===== */
+function clearCardReconcile() {
+  document.getElementById('cardReconcileInput').value = '';
+  document.getElementById('cardReconcileResult').innerHTML = '';
+}
+
+function runCardReconciliation() {
+  const raw = document.getElementById('cardReconcileInput')?.value || '';
+  const box = document.getElementById('cardReconcileResult');
+  if (!box) return;
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length === 0) {
+    box.innerHTML = '';
+    return;
+  }
+
+  const m = calcMonthMetrics();
+  const cardTxs = m.transactions.filter(t => t.payment === 'クレジット');
+  const usedTxIds = new Set();
+  const rows = [];
+
+  lines.forEach(line => {
+    let date = '';
+    let store = '';
+    let amt = 0;
+    if (line.includes('|')) {
+      const p = line.split('|').map(s => s.trim());
+      date = p[0] || '';
+      store = p[1] || '';
+      amt = parseInt(String(p[2] || '0').replace(/[^\d\-]/g, ''), 10) || 0;
+    } else {
+      const dm = line.match(/(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{1,2}[\/\-]\d{1,2})/);
+      if (dm) date = dm[1];
+      const am = line.match(/([0-9,]{2,})円?\s*$/);
+      if (am) amt = parseInt(am[1].replace(/,/g, ''), 10) || 0;
+      store = line.replace(date, '').replace(am ? am[0] : '', '').trim();
+    }
+    if (amt === 0) return;
+
+    const aliasHit = (appData.cardAliases || []).find(a =>
+      (a.keywords || []).some(kw => store.toUpperCase().includes(kw.toUpperCase()))
+    );
+
+    let matchedTx = cardTxs.find(t => !usedTxIds.has(t.id) && Number(t.amount) === amt);
+    if (!matchedTx && aliasHit) {
+      matchedTx = cardTxs.find(t => !usedTxIds.has(t.id) && t.store.includes(aliasHit.label));
+    }
+    if (matchedTx) usedTxIds.add(matchedTx.id);
+
+    const isCharge = m.rakutenCharge > 0 && amt === m.rakutenCharge;
+    rows.push({ date, store, amt, matchedTx, isCharge, aliasHit });
+  });
+
+  box.innerHTML = rows.map(r => {
+    let badge = '<span class="badge amber">未登録？</span>';
+    let detail = r.aliasHit ? `別名候補：${escapeHtml(r.aliasHit.label)}` : '家計簿に同じ金額のクレカ記録なし';
+    if (r.isCharge) {
+      badge = '<span class="badge mint">✅ 楽天チャージ一致</span>';
+      detail = 'ホーム画面の楽天ペイチャージ額と一致！';
+    } else if (r.matchedTx) {
+      badge = '<span class="badge mint">✅ 照合OK</span>';
+      detail = `家計簿：${escapeHtml(r.matchedTx.date)} ${escapeHtml(r.matchedTx.store)}（${fmtYen(r.matchedTx.amount)}）`;
+    }
+    return `
+      <div class="tx-item" style="padding:8px 10px;">
+        <div class="tx-top">
+          <div>
+            <div style="font-weight:800;font-size:13px;">${escapeHtml(r.date)} ${escapeHtml(r.store)} ${badge}</div>
+            <div style="font-size:11px;color:var(--text-sub);margin-top:2px;">${detail}</div>
+          </div>
+          <b style="color:var(--blue);">${fmtYen(r.amt)}</b>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 function openAliasModal() {
   renderAliasManageList();
   document.getElementById('aliasModal').classList.add('show');
@@ -1196,7 +1382,7 @@ function addCardAliasRule() {
   document.getElementById('newAliasLabel').value = '';
   document.getElementById('newAliasKeywords').value = '';
   renderAliasManageList();
-  if (typeof runCardReconciliation === 'function') runCardReconciliation();
+  runCardReconciliation();
   showToast(`🏷️ 別名ルール「${label}」を追加したよっ！`);
 }
 
@@ -1204,9 +1390,10 @@ function deleteCardAlias(id) {
   appData.cardAliases = (appData.cardAliases || []).filter(a => a.id !== id);
   saveData();
   renderAliasManageList();
-  if (typeof runCardReconciliation === 'function') runCardReconciliation();
+  runCardReconciliation();
 }
 
+/* ===== 分析タブ ===== */
 function renderAnalyticsAll() {
   const m = calcMonthMetrics();
   if (!m) return;
@@ -1308,9 +1495,7 @@ function drawDailyBarChart(m) {
   });
 
   const sumEl = document.getElementById('noSpendSummary');
-  if (sumEl) {
-    sumEl.textContent = `🌸 今月のノーマネーデー（支出0円の日）：${m.noSpendDays}日達成中！`;
-  }
+  if (sumEl) sumEl.textContent = `🌸 今月のノーマネーデー（支出0円の日）：${m.noSpendDays}日達成中！`;
 }
 
 function renderExpenseCalendar(m) {
@@ -1329,9 +1514,7 @@ function renderExpenseCalendar(m) {
   });
 
   let html = '';
-  for (let i = 0; i < firstDow; i++) {
-    html += `<div class="cal-cell empty"></div>`;
-  }
+  for (let i = 0; i < firstDow; i++) html += `<div class="cal-cell empty"></div>`;
 
   for (let d = 1; d <= m.daysInMonth; d++) {
     const iso = `${m.monthKey}-${String(d).padStart(2, '0')}`;
@@ -1483,6 +1666,99 @@ function renderItemDictionary() {
       </div>
     </div>
   `).join('');
+}
+
+/* ===== シート出力・バックアップ・マシロ立ち絵設定 ===== */
+function buildSheetRows(kind) {
+  const m = calcMonthMetrics();
+  const sorted = [...m.transactions].sort((a, b) => a.date.localeCompare(b.date));
+  if (kind === 'variable') {
+    const rows = [['日付', '詳細', '金額', '支払方法', 'ジャンル', 'メモ']];
+    sorted.forEach(t => {
+      rows.push([t.date, t.store, t.amount, t.payment, t.category, t.memo || '']);
+    });
+    return rows;
+  }
+  if (kind === 'items') {
+    const rows = [['日付', '店名', '商品名', '金額', '支払方法', '大分類', '細分類']];
+    sorted.forEach(t => {
+      const items = (Array.isArray(t.items) && t.items.length > 0)
+        ? t.items
+        : [{ name: t.store, price: t.amount, category: t.category, subcat: '' }];
+      items.forEach(it => {
+        rows.push([t.date, t.store, it.name, it.price, t.payment, it.category || t.category, it.subcat || '']);
+      });
+    });
+    return rows;
+  }
+  return [
+    ['項目', '金額'],
+    ['通常収入合計', m.regularIncomeTotal],
+    ['賞与（別枠）', m.bonusAmount],
+    ['貯蓄合計', m.savingsTotal],
+    ['確定済支出合計', m.totalExpenseConfirmed],
+    ['見込支出合計', m.totalExpenseProjected],
+    ['残り使えるお金（見込）', m.remainingTotal],
+    ['楽天ペイ実質残高', m.rakutenBalance],
+    ['クレカ請求見込', m.creditProjected]
+  ];
+}
+
+function copySheetTSV(kind) {
+  const rows = buildSheetRows(kind);
+  const tsv = rows.map(r => r.join('\t')).join('\n');
+  navigator.clipboard?.writeText(tsv).then(() => {
+    showToast('📋 スプレッドシート貼り付け用データをコピーしたよっ♡');
+  }).catch(() => {
+    showToast('⚠️ コピーできなかったみたい…もう一度押してねっ');
+  });
+}
+
+function downloadCSV(kind) {
+  const rows = buildSheetRows(kind);
+  const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mashiro_${appData.currentMonth}_${kind}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('⬇️ CSVファイルをダウンロードしたよっ♪');
+}
+
+function exportFullBackup() {
+  const json = JSON.stringify(appData, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mashiro_backup_${getTodayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('💾 全データバックアップを保存したよっ♡');
+}
+
+function importFullBackup(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed && parsed.months) {
+        appData = parsed;
+        saveData();
+        renderAll();
+        showToast('📂 バックアップから復元したよっ♡');
+      } else {
+        showToast('⚠️ ファイル形式が違うみたい…');
+      }
+    } catch (_) {
+      showToast('⚠️ 読み込みに失敗しちゃった💦');
+    }
+  };
+  reader.readAsText(file);
 }
 
 function renderExportTab() {
