@@ -116,8 +116,19 @@ function createNewMonth() {
   showToast(`📅 ${val} の家計簿を作成したよっ！`);
 }
 
+function renderMoodSelectorBar() {
+  const bar = document.getElementById('mashiroMoodButtonsBar');
+  if (!bar || typeof MOOD_META === 'undefined') return;
+  bar.innerHTML = Object.entries(MOOD_META).map(([moodKey, meta]) => `
+    <button type="button" class="mood-exact-btn ${currentMood === moodKey ? 'active' : ''}" onclick="triggerExactMood('${moodKey}');renderMoodSelectorBar();">
+      ${escapeHtml(meta.label)}
+    </button>
+  `).join('');
+}
+
 function renderAll() {
   renderMonthSelector();
+  renderMoodSelectorBar();
   const m = calcMonthMetrics();
   if (!m) return;
 
@@ -1625,4 +1636,5 @@ document.addEventListener('DOMContentLoaded', () => {
   renderAll();
   const m = calcMonthMetrics();
   if (m) updateMashiroMoodByMetrics(m);
+  renderMoodSelectorBar();
 });
