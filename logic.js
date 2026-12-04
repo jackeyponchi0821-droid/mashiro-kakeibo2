@@ -1,458 +1,758 @@
-function yen(n) {
-  return '¥' + Number(n || 0).toLocaleString('ja-JP');
+function fmtYen(n) {
+  const num = Math.round(Number(n) || 0);
+  const sign = num < 0 ? '-' : '';
+  return sign + '¥' + Math.abs(num).toLocaleString('ja-JP');
+}
+
+function getTodayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 function escapeHtml(str) {
-  return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
-function getMacroInfo(subcat, mainCategory = '', store = '') {
-  const sc = String(subcat || '').trim();
-  const st = String(store || '').trim();
-  if (sc === '自販機' || st.includes('自販機')) {
-    return { macro: '自販機', icon: '🥤', color: '#3b82f6' };
-  }
-  if (sc === '飲料') {
-    return { macro: '食費', icon: '🍱', color: '#f2448b' };
-  }
+function getMacroForSubcat(subcat, fallbackMain = '雑費') {
+  const s = String(subcat || '').trim();
   for (const g of CATEGORY_HIERARCHY) {
-    if (g.subs.includes(sc)) {
-      if (g.macro === 'その他') {
-        if (sc === 'サブスク・アプリ') return { macro: 'サブスク', icon: '📱', color: '#ec4899' };
-        if (sc === 'ガソリン・車関連') return { macro: 'ガソリン', icon: '⛽', color: '#f97316' };
-        return { macro: '雑費', icon: '📦', color: '#f59e0b' };
-      }
-      return { macro: g.macro, icon: g.icon, color: g.color };
-    }
+    if (g.subs.includes(s)) return g.macro;
   }
-  if (mainCategory === '娯楽等') return { macro: '娯楽', icon: '🎮', color: '#8b5cf6' };
-  if (mainCategory === 'サブスク') return { macro: 'サブスク', icon: '📱', color: '#ec4899' };
-  if (mainCategory === 'ガソリン') return { macro: 'ガソリン', icon: '⛽', color: '#f97316' };
-  if (mainCategory === '食費、日用品') {
-    if (/ティッシュ|洗剤|シャンプー|歯ブラシ|マスク|ゴミ袋|ラップ|スポンジ|日用|衛生/.test(sc)) {
-      return { macro: '日用品', icon: '🧻', color: '#10b981' };
-    }
-    return { macro: '食費', icon: '🍱', color: '#f2448b' };
-  }
-  return { macro: '雑費', icon: '📦', color: '#f59e0b' };
+  if (s.includes('自販機')) return '自販機';
+  if (s.includes('食') || s.includes('肉') || s.includes('魚') || s.includes('野菜') || s.includes('弁当') || s.includes('菓子') || s.includes('飲料')) return '食費';
+  if (s.includes('日用') || s.includes('衛生') || s.includes('キッチン') || s.includes('洗濯')) return '日用品';
+  if (s.includes('漫画') || s.includes('書籍') || s.includes('ゲーム') || s.includes('ガジェット') || s.includes('娯楽') || s.includes('推し')) return '娯楽';
+  if (fallbackMain === '娯楽等') return '娯楽';
+  if (fallbackMain === '食費、日用品') return '食費';
+  return 'その他';
 }
 
-function getRoutineBucket(rt) {
-  const info = getMacroInfo(rt.subcat || '', rt.category || '', rt.store || rt.label || '');
-  if (['サブスク', 'ガソリン', '雑費'].includes(info.macro)) return 'その他';
-  return info.macro;
+function guessSubcategory(itemName, storeName = '', mainCategory = '') {
+  const text = `${itemName} ${storeName}`.toLowerCase();
+  if (mainCategory === 'ガソリン' || /ガソリン|給油|eneos|出光|コスモ|シェル|etc/.test(text)) return 'ガソリン・車関連';
+  if (/ラノベ|ライトノベル|漫画|マンガ|コミック|ジャンプ|マガジン|サンデー|書籍|文庫|小説|kindle|kobo/.test(text)) return '漫画・書籍';
+  if (mainCategory === 'サブスク' || /youtube|netflix|spotify|prime|サブスク|icloud|google one|google g1ai|unlimited/.test(text)) return 'サブスク・アプリ';
+  if (/自販機/.test(text)) return '自販機';
+  if (/ティッシュ|トイレット|洗剤|シャンプー|ボディソープ|歯磨き|歯ブラシ|ラップ|ゴミ袋|スポンジ|柔軟剤|漂白剤|ウェット|綿棒|マスク|カイロ/.test(text)) {
+    if (/シャンプー|歯|ボディ|マスク|カイロ|綿棒/.test(text)) return '衛生・ケア用品';
+    if (/洗剤|スポンジ|ラップ|柔軟剤|漂白/.test(text)) return 'キッチン・洗濯用品';
+    return '日用消耗品';
+  }
+  if (/豚|牛|鶏|ミンチ|挽肉|鮭|さば|マグロ|刺身|野菜|キャベツ|たまねぎ|玉ねぎ|じゃがいも|人参|にんじん|もやし|きのこ|トマト|レタス|りんご|バナナ/.test(text)) return '食材（肉・魚・野菜）';
+  if (/卵|たまご|牛乳|ヨーグルト|チーズ|バター|豆腐|納豆|油揚げ|豆乳/.test(text)) return '卵・乳製品・大豆製品';
+  if (/米|パン|食パン|うどん|そば|ラーメン|パスタ|スパゲッティ|麺|餅/.test(text)) return 'お米・パン・麺類';
+  if (/醤油|みそ|味噌|塩|砂糖|マヨネーズ|ケチャップ|ソース|油|だし|コンソメ|カレー|スパイス|カルダモン|ガラムマサラ|クミン|カスリメティ/.test(text)) return '調味料・スパイス・乾物';
+  if (/弁当|惣菜|からあげ|唐揚げ|コロッケ|おにぎり|サンドイッチ|マック|マクド|ほっともっと|吉野家|すき家|松屋|寿司|ピザ|外食|ランチ|カフェ/.test(text)) return '惣菜・弁当・外食';
+  if (/チョコ|クッキー|ポテチ|アイス|ケーキ|プリン|グミ|飴|スナック|菓子|デザート/.test(text)) return 'お菓子・デザート';
+  if (/お茶|コーヒー|水|ジュース|コーラ|炭酸|モンスター|エナジー|ドリンク|飲料|アクエリアス|ポカリ/.test(text)) return '飲料（スーパー・コンビニ）';
+  if (/ゲーム|switch|ps5|steam|ガチャ|課金/.test(text)) return 'ゲーム・課金';
+  if (/タブレット|pc|ケーブル|充電器|イヤホン|sdカード|カメラ|レンズ|フィルタ|ガジェット/.test(text)) return 'ガジェット・趣味';
+  if (/消費税|税/.test(text)) return '消費税・調整';
+  if (mainCategory === '娯楽等') return '娯楽・お出かけ';
+  if (mainCategory === '食費、日用品') return '食材（肉・魚・野菜）';
+  return '雑費・その他';
 }
 
-function getDefaultMainCatForSubcat(subcat) {
-  if (subcat === 'サブスク・アプリ') return 'サブスク';
-  if (subcat === 'ガソリン・車関連') return 'ガソリン';
-  for (const g of CATEGORY_HIERARCHY) {
-    if (g.subs.includes(subcat)) return g.defaultMain;
-  }
-  return '食費、日用品';
-}
-
-function inferSubcatFromKeyword(text, fallbackCategory = '') {
-  const t = String(text || '').trim().toLowerCase();
-  if (!t) return null;
-
-  for (const g of CATEGORY_HIERARCHY) {
-    for (const s of g.subs) {
-      if (t.includes(s.toLowerCase())) return s;
-    }
-  }
-
-  if (/マンガ|まんが|マンカ|漫画|コミック|コミックス|本|書籍|雑誌|小説|ラノベ|文庫/.test(t)) return '漫画・書籍';
-  if (/ゲーム|課金|ガチャ|スイッチ|switch|ps5|steam|アプリ課金|ジェム|石/.test(t)) return 'ゲーム・課金';
-  if (/推し|アクスタ|トレカ|缶バッジ|グッズ|ライブ|映画|カラオケ|レジャー|遊園地|お出かけ|娯楽/.test(t)) {
-    return /推し|アクスタ|トレカ|缶バッジ|グッズ/.test(t) ? '推し活・グッズ' : '娯楽・お出かけ';
-  }
-  if (/タブレット|pc|パソコン|イヤホン|ヘッドホン|カメラ|レンズ|ガジェット|趣味/.test(t)) return 'ガジェット・趣味';
-  if (/自販機|ベンダー/.test(t)) return '自販機';
-  if (/ガソリン|給油|ハイオク|レギュラー|軽油|洗車|車検|オイル|駐車|etc/.test(t)) return 'ガソリン・車関連';
-  if (/サブスク|netflix|youtube|amazon prime|spotify|apple|google one|kindle unlimited|月額/.test(t)) return 'サブスク・アプリ';
-  if (/ティッシュ|トイレットペーパー|洗剤|柔軟剤|漂白剤|ゴミ袋|ラップ|アルミホイル|スポンジ|日用品|消耗品/.test(t)) {
-    return /キッチン|ラップ|アルミホイル|スポンジ|食器/.test(t) ? 'キッチン・洗濯用品' : '日用消耗品';
-  }
-  if (/歯ブラシ|歯磨き|シャンプー|コンディショナー|ボディソープ|ハンドソープ|マスク|化粧水|乳液|絆創膏|衛生/.test(t)) return '衛生・ケア用品';
-  if (/弁当|ほっともっと|マック|マクドナルド|ケンタッキー|牛丼|すき家|吉野家|松屋|ラーメン|外食|惣菜|おにぎり|サンドイッチ|パン|uber eats/.test(t)) {
-    return /パン|お米|米|麺|うどん|そば|パスタ/.test(t) ? 'お米・パン・麺類' : '惣菜・弁当・外食';
-  }
-  if (/牛乳|卵|たまご|ヨーグルト|チーズ|バター|豆腐|納豆|豆乳/.test(t)) return '卵・乳製品・大豆製品';
-  if (/肉|豚|牛|鶏|魚|鮭|サバ|野菜|キャベツ|レタス|玉ねぎ|じゃがいも|トマト|食材|松源/.test(t)) return '食材（肉・魚・野菜）';
-  if (/お菓子|スナック|チョコ|クッキー|アイス|ケーキ|プリン|デザート|スイーツ/.test(t)) return 'お菓子・デザート';
-  if (/お茶|緑茶|麦茶|紅茶|コーヒー|珈琲|ジュース|ソーダ|コーラ|水|ドリンク|飲料/.test(t)) return '飲料（スーパー・コンビニ）';
-  if (/醤油|しょうゆ|味噌|みそ|砂糖|塩|油|マヨネーズ|ケチャップ|ソース|だし|スパイス|調味料|乾物/.test(t)) return '調味料・スパイス・乾物';
-
-  if (fallbackCategory === '娯楽等') return '娯楽・お出かけ';
-  if (fallbackCategory === 'サブスク') return 'サブスク・アプリ';
-  if (fallbackCategory === 'ガソリン') return 'ガソリン・車関連';
-  if (fallbackCategory === '雑費') return '雑費・その他';
-  return null;
-}
-
-function getFixedEffectiveActual(f) {
-  if (f.actual !== null && f.actual !== undefined && f.actual !== '') {
+function getFixedEffectiveAmount(f) {
+  if (f.actual !== null && f.actual !== undefined && f.actual !== '' && !isNaN(Number(f.actual))) {
     return Number(f.actual);
   }
-  return Number(f.budget || 0);
+  return Number(f.budget) || 0;
 }
 
-function calcMonthStats(mData) {
-  const incTotal = Number(mData.income.salary || 0) + Number(mData.income.bonus || 0) + Number(mData.income.other || 0);
-  const fixedBudgetTotal = mData.fixedCosts.reduce((s, f) => s + Number(f.budget || 0), 0);
-  const fixedActualTotal = mData.fixedCosts.reduce((s, f) => s + (f.paid ? getFixedEffectiveActual(f) : 0), 0);
-  const fixedUnpaidScheduledTotal = mData.fixedCosts.reduce((s, f) => s + (!f.paid ? getFixedEffectiveActual(f) : 0), 0);
+function calcMonthMetrics(monthKey = appData.currentMonth) {
+  const m = appData.months[monthKey];
+  if (!m) return null;
 
-  const schedSubs = Array.isArray(mData.scheduledSubs) ? mData.scheduledSubs : [];
-  const subsPaidTotal = schedSubs.reduce((s, sub) => s + (sub.paid ? Number(sub.amount || 0) : 0), 0);
-  const subsUnpaidTotal = schedSubs.reduce((s, sub) => s + (!sub.paid ? Number(sub.amount || 0) : 0), 0);
-  const subsUnpaidCreditTotal = schedSubs.reduce((s, sub) => s + (!sub.paid && sub.payment === 'クレジット' ? Number(sub.amount || 0) : 0), 0);
-  const subsUnpaidRakutenTotal = schedSubs.reduce((s, sub) => s + (!sub.paid && sub.payment === '楽天ペイ' ? Number(sub.amount || 0) : 0), 0);
+  const incomeTotal = (Number(m.income.salary) || 0) + (Number(m.income.bonus) || 0) + (Number(m.income.other) || 0);
+  const savingsTotal = (Number(m.savings.kiyo) || 0) + (Number(m.savings.nisa) || 0);
 
-  const varActualByCat = {};
-  MAIN_CATEGORIES.forEach(c => varActualByCat[c] = 0);
+  const fixedBudgetTotal = m.fixedCosts.reduce((s, f) => s + (Number(f.budget) || 0), 0);
+  const fixedEffectiveTotal = m.fixedCosts.reduce((s, f) => s + getFixedEffectiveAmount(f), 0);
+  const fixedPaidTotal = m.fixedCosts.filter(f => f.paid).reduce((s, f) => s + getFixedEffectiveAmount(f), 0);
+  const fixedUnpaidTotal = m.fixedCosts.filter(f => !f.paid).reduce((s, f) => s + getFixedEffectiveAmount(f), 0);
 
-  const payTotals = { '現金': 0, 'クレジット': 0, '楽天ペイ': 0, 'ペイペイ': 0 };
-  let vendingTotal = 0;
-  const subcatTotals = {};
+  const varByCat = {};
+  MAIN_CATEGORIES.forEach(c => varByCat[c] = 0);
 
-  mData.transactions.forEach(tx => {
-    const amt = Number(tx.amount || 0);
-    if (varActualByCat[tx.category] !== undefined) {
-      varActualByCat[tx.category] += amt;
-    } else {
-      varActualByCat['雑費'] += amt;
-    }
-    if (payTotals[tx.payment] !== undefined) {
-      payTotals[tx.payment] += amt;
-    }
+  const byPay = { '楽天ペイ': 0, 'クレジット': 0, '現金': 0, 'ペイペイ': 0 };
+  let varSpentConfirmed = 0;
+
+  m.transactions.forEach(tx => {
+    const amt = Number(tx.amount) || 0;
+    varSpentConfirmed += amt;
+    if (byPay[tx.payment] !== undefined) byPay[tx.payment] += amt;
+    else byPay[tx.payment] = amt;
+
     if (Array.isArray(tx.items) && tx.items.length > 0) {
       tx.items.forEach(it => {
-        const p = Number(it.price || 0);
-        const sc = it.subcat || '雑費・その他';
-        subcatTotals[sc] = (subcatTotals[sc] || 0) + p;
-        if (sc === '自販機' || (tx.store && tx.store.includes('自販機'))) {
-          vendingTotal += p;
-        }
+        const c = MAIN_CATEGORIES.includes(it.category) ? it.category : (MAIN_CATEGORIES.includes(tx.category) ? tx.category : '雑費');
+        varByCat[c] = (varByCat[c] || 0) + (Number(it.price) || 0);
       });
     } else {
-      subcatTotals[tx.category] = (subcatTotals[tx.category] || 0) + amt;
-      if (tx.store && tx.store.includes('自販機')) vendingTotal += amt;
+      const c = MAIN_CATEGORIES.includes(tx.category) ? tx.category : '雑費';
+      varByCat[c] = (varByCat[c] || 0) + amt;
     }
   });
 
-  const varBudgetTotal = Object.values(mData.variableBudgets).reduce((s, v) => s + Number(v || 0), 0);
+  const subs = Array.isArray(m.scheduledSubs) ? m.scheduledSubs : [];
+  let scheduledSubsTotal = 0;
+  let scheduledSubsUnpaidTotal = 0;
+  const upcomingSubs = [];
+  const todayStr = getTodayISO();
+  const [curY, curM] = monthKey.split('-').map(Number);
+  const todayDate = new Date();
+  const isCurrentRealMonth = (todayDate.getFullYear() === curY && (todayDate.getMonth() + 1) === curM);
+  const todayDay = todayDate.getDate();
 
-  schedSubs.forEach(sub => {
-    if (sub.paid) {
-      const amt = Number(sub.amount || 0);
-      const cat = MAIN_CATEGORIES.includes(sub.category) ? sub.category : 'サブスク';
-      varActualByCat[cat] = (varActualByCat[cat] || 0) + amt;
-      if (payTotals[sub.payment] !== undefined) payTotals[sub.payment] += amt;
-      const sc = sub.subcat || 'サブスク・アプリ';
-      subcatTotals[sc] = (subcatTotals[sc] || 0) + amt;
+  subs.forEach(sub => {
+    const amt = Number(sub.amount) || 0;
+    scheduledSubsTotal += amt;
+    if (!sub.paid) {
+      scheduledSubsUnpaidTotal += amt;
+      const c = MAIN_CATEGORIES.includes(sub.category) ? sub.category : 'サブスク';
+      varByCat[c] = (varByCat[c] || 0) + amt;
+      if (byPay[sub.payment] !== undefined) byPay[sub.payment] += amt;
+
+      const diffDays = isCurrentRealMonth ? (Number(sub.day) - todayDay) : null;
+      upcomingSubs.push({ ...sub, diffDays });
     }
   });
-  const varActualWithPaidSubs = Object.values(varActualByCat).reduce((s, v) => s + Number(v || 0), 0);
+  upcomingSubs.sort((a, b) => Number(a.day) - Number(b.day));
 
-  const totalBudget = fixedBudgetTotal + varBudgetTotal;
-  const totalActual = fixedActualTotal + varActualWithPaidSubs;
-  const totalProjected = totalActual + fixedUnpaidScheduledTotal + subsUnpaidTotal;
+  const varSpentProjected = varSpentConfirmed + scheduledSubsUnpaidTotal;
+  const varBudgetTotal = Object.values(m.variableBudgets).reduce((s, v) => s + (Number(v) || 0), 0);
 
-  const savingsBudget = Number(mData.income.salary || 0) - totalBudget;
-  const actualBalanceSalary = Number(mData.income.salary || 0) - totalActual;
-  const projectedBalanceSalary = Number(mData.income.salary || 0) - totalProjected;
-  const actualBalanceAll = incTotal - totalActual;
-  const projectedBalanceAll = incTotal - totalProjected;
+  const rakutenTargetPool = Number(m.rakutenTargetPool) || 0;
+  const rakutenCarryover = Number(m.rakutenCarryover) || 0;
+  const rakutenCharge = Number(m.rakutenCharge) || 0;
+  const rakutenAvailable = rakutenCarryover + rakutenCharge;
+  const rakutenSpentConfirmed = byPay['楽天ペイ'] - subs.filter(s => !s.paid && s.payment === '楽天ペイ').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+  const rakutenBalance = rakutenAvailable - rakutenSpentConfirmed;
 
-  const foodDailyBudget = Number(mData.variableBudgets['食費、日用品'] || 35000);
-  const foodDailyRemaining = foodDailyBudget - varActualByCat['食費、日用品'];
+  const creditConfirmed = byPay['クレジット'] - subs.filter(s => !s.paid && s.payment === 'クレジット').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+  const creditProjected = byPay['クレジット'];
 
-  const rakutenTargetPool = Number(mData.rakutenTargetPool ?? 35000);
-  const rakutenCarryover = Number(mData.rakutenCarryover ?? 0);
-  const rakutenCharge = Number(mData.rakutenCharge ?? 35000);
-  const rakutenStartBalance = rakutenCarryover + rakutenCharge;
-  const rakutenPayRemaining = rakutenStartBalance - payTotals['楽天ペイ'];
-  const rakutenPayProjectedRemaining = rakutenPayRemaining - subsUnpaidRakutenTotal;
-  const nextMonthRecommendedCharge = Math.max(0, rakutenTargetPool - Math.max(0, rakutenPayRemaining));
+  const totalExpenseConfirmed = fixedPaidTotal + varSpentConfirmed;
+  const totalExpenseProjected = fixedEffectiveTotal + varSpentProjected;
+  const remainingTotal = incomeTotal - savingsTotal - totalExpenseProjected;
 
-  const creditCardBillTotal = payTotals['クレジット'] + rakutenCharge;
-  const creditCardProjectedTotal = creditCardBillTotal + subsUnpaidCreditTotal;
+  const daysInMonth = new Date(curY, curM, 0).getDate();
+  const elapsedDays = isCurrentRealMonth ? Math.min(todayDay, daysInMonth) : daysInMonth;
+  const remainingDays = isCurrentRealMonth ? Math.max(1, daysInMonth - todayDay + 1) : 1;
+  const dailyAllowance = Math.max(0, Math.floor((varBudgetTotal - varSpentProjected) / remainingDays));
+
+  const spendDates = new Set(m.transactions.map(t => t.date));
+  let noSpendDays = 0;
+  for (let d = 1; d <= elapsedDays; d++) {
+    const iso = `${monthKey}-${String(d).padStart(2, '0')}`;
+    if (!spendDates.has(iso)) noSpendDays++;
+  }
 
   return {
-    incTotal, fixedBudgetTotal, fixedActualTotal, varBudgetTotal,
-    fixedUnpaidScheduledTotal, subsPaidTotal, subsUnpaidTotal,
-    subsUnpaidCreditTotal, subsUnpaidRakutenTotal,
-    varActualTotal: varActualWithPaidSubs, varActualByCat,
-    totalBudget, totalActual, totalProjected,
-    savingsBudget, actualBalanceSalary, projectedBalanceSalary,
-    actualBalanceAll, projectedBalanceAll,
-    payTotals, vendingTotal, foodDailyRemaining,
-    rakutenTargetPool, rakutenCharge, rakutenCarryover, rakutenStartBalance,
-    rakutenPayRemaining, rakutenPayProjectedRemaining,
-    nextMonthRecommendedCharge, creditCardBillTotal,
-    creditCardProjectedTotal, subcatTotals
+    monthKey,
+    incomeTotal,
+    savingsTotal,
+    fixedBudgetTotal,
+    fixedEffectiveTotal,
+    fixedPaidTotal,
+    fixedUnpaidTotal,
+    varByCat,
+    byPay,
+    varSpentConfirmed,
+    varSpentProjected,
+    varBudgetTotal,
+    scheduledSubsTotal,
+    scheduledSubsUnpaidTotal,
+    upcomingSubs,
+    rakutenTargetPool,
+    rakutenCarryover,
+    rakutenCharge,
+    rakutenAvailable,
+    rakutenSpentConfirmed,
+    rakutenBalance,
+    creditConfirmed,
+    creditProjected,
+    totalExpenseConfirmed,
+    totalExpenseProjected,
+    remainingTotal,
+    daysInMonth,
+    elapsedDays,
+    remainingDays,
+    dailyAllowance,
+    noSpendDays,
+    variableBudgets: m.variableBudgets,
+    transactions: m.transactions,
+    fixedCosts: m.fixedCosts
   };
 }
 
-function parseReceiptText(raw) {
-  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  let date = new Date().toISOString().slice(0, 10);
-  let store = 'お買い物';
+function parseReceiptTextBlock(rawText) {
+  const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length === 0) return null;
+
+  let date = getTodayISO();
+  let store = '';
   let payment = '楽天ペイ';
   let memo = '';
   const items = [];
 
   for (const line of lines) {
-    if (line.startsWith('【') || line.startsWith('---')) continue;
-    const dateMatch = line.match(/^(?:日付|Date)\s*[:：]\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2})/i);
-    if (dateMatch) {
-      const parts = dateMatch[1].replace(/\//g, '-').split('-');
-      date = `${parts[0]}-${parts[1].padStart(2,'0')}-${parts[2].padStart(2,'0')}`;
+    if (line.startsWith('【') || line === '---') continue;
+    if (/^日付[:：]/.test(line)) {
+      const val = line.replace(/^日付[:：]/, '').trim().replace(/\//g, '-');
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(val)) {
+        const [y, m, d] = val.split('-');
+        date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      }
       continue;
     }
-    const storeMatch = line.match(/^(?:店名|店舗|詳細|Store)\s*[:：]\s*(.+)$/i);
-    if (storeMatch) { store = storeMatch[1].trim(); continue; }
-    const payMatch = line.match(/^(?:支払|支払方法|決済|Payment)\s*[:：]\s*(.+)$/i);
-    if (payMatch) {
-      const p = payMatch[1].trim();
-      if (p.includes('楽天')) payment = '楽天ペイ';
-      else if (p.includes('クレ')) payment = 'クレジット';
-      else if (p.includes('ペイペイ') || p.toLowerCase().includes('paypay')) payment = 'ペイペイ';
+    if (/^店名[:：]/.test(line)) {
+      store = line.replace(/^店名[:：]/, '').trim();
+      continue;
+    }
+    if (/^支払[:：]/.test(line)) {
+      const p = line.replace(/^支払[:：]/, '').trim();
+      if (p.includes('クレ')) payment = 'クレジット';
       else if (p.includes('現金')) payment = '現金';
-      else payment = p;
+      else if (p.includes('ペイペイ') || p.toLowerCase().includes('paypay')) payment = 'ペイペイ';
+      else payment = '楽天ペイ';
       continue;
     }
-    const memoMatch = line.match(/^(?:メモ|備考|Memo)\s*[:：]\s*(.+)$/i);
-    if (memoMatch) { memo = memoMatch[1].trim(); continue; }
+    if (/^メモ[:：]/.test(line)) {
+      memo = line.replace(/^メモ[:：]/, '').trim();
+      continue;
+    }
 
-    if (line.includes('|') || line.includes('｜')) {
-      const cleaned = line.replace(/^[・\-\*\d\.\s]+/, '');
-      const cols = cleaned.split(/[|｜]/).map(c => c.trim());
-      if (cols.length >= 2) {
-        const name = cols[0];
-        const priceNum = Number(cols[1].replace(/[^\d\-]/g, ''));
-        if (!isNaN(priceNum) && name) {
-          let cat = cols[2] || '食費、日用品';
-          if (!MAIN_CATEGORIES.includes(cat)) {
-            if (cat.includes('食') || cat.includes('日用') || cat.includes('飲')) cat = '食費、日用品';
-            else if (cat.includes('サブスク')) cat = 'サブスク';
-            else if (cat.includes('娯楽') || cat.includes('趣味')) cat = '娯楽等';
-            else if (cat.includes('ガソリン') || cat.includes('車')) cat = 'ガソリン';
-            else cat = '雑費';
-          }
-          const subcat = cols[3] || inferSubcatFromKeyword(`${name} ${store}`, cat) || (cat === '食費、日用品' ? '食材（肉・魚・野菜）' : cat);
-          items.push({ name, price: priceNum, category: cat, subcat });
-        }
+    const clean = line.replace(/^[・\-\*]\s*/, '');
+    if (clean.includes('|')) {
+      const parts = clean.split('|').map(s => s.trim());
+      const name = parts[0] || '購入品';
+      const price = parseInt(String(parts[1] || '0').replace(/[^\d\-]/g, ''), 10) || 0;
+      const cat = MAIN_CATEGORIES.includes(parts[2]) ? parts[2] : '食費、日用品';
+      const subcat = parts[3] || guessSubcategory(name, store, cat);
+      if (price !== 0) {
+        items.push({ name, price, category: cat, subcat });
       }
     }
   }
-  return { date, store, payment, memo, items };
+
+  if (items.length === 0) return null;
+
+  const totalAmount = items.reduce((s, it) => s + it.price, 0);
+  const catTotals = {};
+  items.forEach(it => {
+    catTotals[it.category] = (catTotals[it.category] || 0) + it.price;
+  });
+  let mainCategory = items[0].category;
+  let maxVal = -Infinity;
+  Object.entries(catTotals).forEach(([c, v]) => {
+    if (v > maxVal) { maxVal = v; mainCategory = c; }
+  });
+
+  return {
+    date,
+    store: store || 'お買い物',
+    payment,
+    memo,
+    amount: totalAmount,
+    category: mainCategory,
+    items
+  };
 }
 
-function normalizeAliasStr(s) {
-  return String(s || '')
+function previewReceiptText() {
+  const raw = document.getElementById('receiptTextInput').value;
+  const box = document.getElementById('receiptPreviewBox');
+  const parsed = parseReceiptTextBlock(raw);
+  if (!parsed) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="font-weight:800;font-size:13px;color:var(--pink-600);margin-bottom:6px;">
+      ✨ 読込プレビュー：${escapeHtml(parsed.date)} ／ ${escapeHtml(parsed.store)}（${escapeHtml(parsed.payment)}）
+    </div>
+    <div style="font-size:12px;margin-bottom:6px;">
+      ${parsed.items.map(it => `
+        <div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dashed var(--pink-200);">
+          <span>${escapeHtml(it.name)} <span class="badge">${escapeHtml(it.subcat)}</span></span>
+          <b>${fmtYen(it.price)}</b>
+        </div>
+      `).join('')}
+    </div>
+    <div style="text-align:right;font-weight:800;font-size:14px;color:var(--pink-600);">
+      合計：${fmtYen(parsed.amount)}（${parsed.items.length}品）
+    </div>
+  `;
+}
+
+function commitReceiptText() {
+  const raw = document.getElementById('receiptTextInput').value;
+  const parsed = parseReceiptTextBlock(raw);
+  if (!parsed) {
+    showToast('⚠️ 読み取れるレシート形式が見つからないよ〜');
+    return;
+  }
+
+  const targetMonth = parsed.date.slice(0, 7);
+  if (!appData.months[targetMonth]) {
+    ensureMonthExists(targetMonth);
+  }
+  appData.currentMonth = targetMonth;
+
+  appData.months[targetMonth].transactions.unshift({
+    id: 'tx_' + Date.now(),
+    ...parsed
+  });
+
+  saveData();
+  clearReceiptText();
+  renderAll();
+  setMashiroMoodAndSpeech('happy', `わぁ〜っ！${parsed.store}のレシート（${parsed.items.length}品・合計 ${fmtYen(parsed.amount)}）をバッチリ登録したよっ♡ お買い物お疲れさま♪`);
+  switchTab('home');
+  showToast(`💖 ${parsed.store}（${fmtYen(parsed.amount)}）を登録したよっ！`);
+}
+
+function clearReceiptText() {
+  document.getElementById('receiptTextInput').value = '';
+  document.getElementById('receiptPreviewBox').style.display = 'none';
+}
+
+function fillSampleReceipt() {
+  document.getElementById('receiptTextInput').value = `【レシート記録】
+日付: ${appData.currentMonth}-04
+店名: 松源
+支払: 楽天ペイ
+---
+・国産豚こま切れ | 580 | 食費、日用品 | 食材（肉・魚・野菜）
+・たまご 10個パック | 248 | 食費、日用品 | 卵・乳製品・大豆製品
+・ボックスティッシュ 5箱 | 328 | 食費、日用品 | 日用消耗品`;
+  previewReceiptText();
+}
+
+function copyAiPrompt(type) {
+  let promptText = '';
+  if (type === 'receipt') {
+    promptText = `添付したレシート（または注文履歴スクショ）を読み取って、家計簿アプリにそのまま貼り付けられる以下の形式のテキストだけを出力してください。
+※ジャンルは必ず「食費、日用品」「サブスク」「娯楽等」「雑費」「ガソリン」のいずれか1つにしてください。
+※外税レシートの場合は、消費税分も「・消費税 | 金額 | 雑費 | 消費税・調整」として最後の行に含めてください。
+
+【レシート記録】
+日付: YYYY-MM-DD
+店名: お店の名前
+支払: 楽天ペイ（または クレジット / 現金 / ペイペイ）
+---
+・商品名 | 金額(半角数字のみ) | ジャンル | 細分類`;
+  } else {
+    promptText = `添付したクレジットカードの利用明細（PDFテキストまたはスクショ）から、利用日・利用店名・利用金額を抽出して、家計簿アプリの「クレカ明細照合」にそのまま貼り付けられる以下の形式のテキストだけを出力してください。
+※金額は半角数字のみ（カンマや円マークなし）、1行に1明細で出力してください。
+
+YYYY-MM-DD | 利用店名 | 金額`;
+  }
+
+  navigator.clipboard?.writeText(promptText).then(() => {
+    showToast('📋 AI用指示文をコピーしたよっ！別チャットに貼り付けてね♡');
+  }).catch(() => {
+    alert(promptText);
+  });
+}
+
+function normalizeStatementText(str) {
+  return String(str || '')
+    .normalize('NFKC')
     .toUpperCase()
-    .replace(/Α/g, 'A')
-    .replace(/[\s\.\-\*＿_・\/]/g, '');
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-function resolveCardAliasInfo(rawStore) {
-  const normStore = normalizeAliasStr(rawStore);
-  if (!normStore) return null;
-  const aliases = appData.cardAliases || [];
-  for (const rule of aliases) {
-    for (const kw of (rule.keywords || [])) {
-      const normKw = normalizeAliasStr(kw);
-      if (normKw && (normStore.includes(normKw) || normKw.includes(normStore))) {
-        return { label: rule.label, category: rule.category || '娯楽等' };
+function findMatchingAliasRule(rawStore) {
+  const norm = normalizeStatementText(rawStore);
+  const rules = Array.isArray(appData.cardAliases) ? appData.cardAliases : [];
+  for (const r of rules) {
+    for (const kw of (r.keywords || [])) {
+      const nkw = normalizeStatementText(kw);
+      if (nkw && norm.includes(nkw)) {
+        return r;
       }
     }
   }
   return null;
 }
 
-function areStoresAliasMatched(txStore, cardStore, aliasInfo) {
-  const nTx = normalizeAliasStr(txStore);
-  const nCard = normalizeAliasStr(cardStore);
-  if (!nTx || !nCard) return false;
-
-  if (nTx.length >= 2 && nCard.length >= 2) {
-    if (nTx.includes(nCard.slice(0, 3)) || nCard.includes(nTx.slice(0, 3))) return true;
-  }
-
-  if (aliasInfo) {
-    const nLabel = normalizeAliasStr(aliasInfo.label);
-    if (nLabel && (nTx.includes(nLabel) || nLabel.includes(nTx))) return true;
-    for (const rule of (appData.cardAliases || [])) {
-      const rLabel = normalizeAliasStr(rule.label);
-      if (rLabel === nLabel) {
-        for (const kw of (rule.keywords || [])) {
-          const nKw = normalizeAliasStr(kw);
-          if (nKw && (nTx.includes(nKw) || nKw.includes(nTx))) return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
-function parseCleanNumberToken(str) {
-  if (!str) return NaN;
-  const cleaned = String(str)
-    .replace(/[¥￥円]/g, '')
-    .replace(/,\s+/g, '')
-    .replace(/\.\s+/g, '')
-    .replace(/(\d)\s+(\d{3})(?!\d)/g, '$1$2')
-    .replace(/,/g, '')
-    .trim();
-  if (!/^-?\d+$/.test(cleaned)) return NaN;
-  return Number(cleaned);
-}
-
-function parseCardStatementLines(raw) {
-  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const entries = [];
-  const defaultYear = appData.currentMonth.slice(0, 4);
+function parseCardStatementLines(rawText) {
+  const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const rows = [];
 
   for (const line of lines) {
-    if (line.startsWith('【') || line.startsWith('---')) continue;
+    let date = '';
+    let store = '';
+    let amount = 0;
 
-    if (line.includes('|') || line.includes('｜')) {
-      const cols = line.split(/[|｜]/).map(c => c.trim());
-      const dateMatch = cols[0].match(/(?:(20\d{2})[\/\-年])?(\d{1,2})[\/\-月](\d{1,2})日?/);
-      if (dateMatch && cols.length >= 3) {
-        const yr = dateMatch[1] || defaultYear;
-        const mo = dateMatch[2].padStart(2, '0');
-        const dy = dateMatch[3].padStart(2, '0');
-        const dateStr = `${yr}-${mo}-${dy}`;
-
-        let store = cols[1] || '';
-        let amount = NaN;
-
-        for (let i = 2; i < cols.length; i++) {
-          const val = parseCleanNumberToken(cols[i]);
-          if (!isNaN(val) && val !== 0) {
-            if (i === 2 && val === 1 && cols.length > 3) continue;
-            amount = val;
-            break;
-          }
+    if (line.includes('|')) {
+      const parts = line.split('|').map(s => s.trim());
+      if (parts.length >= 3) {
+        date = parts[0].replace(/\//g, '-');
+        store = parts[1];
+        amount = parseInt(parts[2].replace(/[^\d\-]/g, ''), 10) || 0;
+      }
+    } else {
+      const m = line.match(/(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{1,2}[\/\-]\d{1,2})\s+(.+?)\s+([¥￥]?[\d,]+円?)$/);
+      if (m) {
+        let dStr = m[1].replace(/\//g, '-');
+        if (/^\d{1,2}-\d{1,2}$/.test(dStr)) {
+          const [mm, dd] = dStr.split('-');
+          dStr = `${appData.currentMonth.slice(0, 4)}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
         }
-        if (isNaN(amount)) {
-          const valCol1 = parseCleanNumberToken(cols[1]);
-          if (!isNaN(valCol1) && valCol1 !== 0) {
-            amount = valCol1;
-            store = '';
-          }
-        }
-
-        if (!isNaN(amount) && amount !== 0) {
-          if (!store) store = 'カード利用（明細店名空欄）';
-          const aliasInfo = resolveCardAliasInfo(store);
-          entries.push({ date: dateStr, store, amount, aliasInfo });
-          continue;
-        }
+        date = dStr;
+        store = m[2].trim();
+        amount = parseInt(m[3].replace(/[^\d\-]/g, ''), 10) || 0;
       }
     }
 
-    const dateMatch = line.match(/(?:(20\d{2})[\/\-年])?(\d{1,2})[\/\-月](\d{1,2})日?/);
-    const amtMatches = [...line.matchAll(/(?:[¥￥]\s*(-?[0-9,\.\s]+)|(-?[0-9,\.\s]+)\s*円|\|\s*(-?[0-9,\.\s]+))/g)];
-    let amount = NaN;
-    if (amtMatches.length > 0) {
-      const last = amtMatches[amtMatches.length - 1];
-      amount = parseCleanNumberToken(last[1] || last[2] || last[3]);
-    } else {
-      const endNum = line.match(/(?:\t|\s{2,}|\|)\s*(-?[0-9,\.\s]{2,})\s*$/);
-      if (endNum) amount = parseCleanNumberToken(endNum[1]);
-    }
-
-    if (dateMatch && !isNaN(amount) && amount !== 0) {
-      const yr = dateMatch[1] || defaultYear;
-      const mo = dateMatch[2].padStart(2, '0');
-      const dy = dateMatch[3].padStart(2, '0');
-      const dateStr = `${yr}-${mo}-${dy}`;
-
-      let store = line
-        .replace(dateMatch[0], '')
-        .replace(/(?:[¥￥]\s*-?[0-9,\.\s]+|-?[0-9,\.\s]+\s*円|\|\s*-?[0-9,\.\s]+)/g, '')
-        .replace(/^[・\-\*\s|｜]+|[・\-\*\s|｜]+$/g, '')
-        .replace(/\s+(?:本人|家族|1回払い|一回払い|リボ|分割).*$/, '')
-        .trim();
-      if (!store) store = 'カード利用（明細店名空欄）';
-      const aliasInfo = resolveCardAliasInfo(store);
-      entries.push({ date: dateStr, store, amount, aliasInfo });
+    if (store && amount > 0) {
+      const aliasRule = findMatchingAliasRule(store);
+      rows.push({
+        date: date || getTodayISO(),
+        rawStore: store,
+        displayStore: aliasRule ? `${aliasRule.label}（${store}）` : store,
+        aliasLabel: aliasRule ? aliasRule.label : '',
+        aliasCat: aliasRule ? aliasRule.category : '雑費',
+        amount
+      });
     }
   }
-  return entries;
-}
-
-function dayDiffAbs(d1, d2) {
-  const t1 = new Date(d1 + 'T00:00:00').getTime();
-  const t2 = new Date(d2 + 'T00:00:00').getTime();
-  if (isNaN(t1) || isNaN(t2)) return 999;
-  return Math.round(Math.abs(t1 - t2) / 86400000);
-}
-
-function buildVariableRows(mData) {
-  const header = ['日付', '品目', '詳細', '金額', '支払方法', 'メモ'];
-  const rows = [...mData.transactions]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(tx => {
-      const autoDetail = (tx.items && tx.items.length > 1)
-        ? tx.items.map(i => `${i.name}:${i.price}円`).join(' / ')
-        : '';
-      const memoStr = [tx.memo, autoDetail].filter(Boolean).join(' | ');
-      return [tx.date, tx.category, tx.store, tx.amount, tx.payment, memoStr];
-    });
-  return [header, ...rows];
-}
-
-function buildItemDetailRows(mData) {
-  const header = ['日付', '店名', '商品名', '大分類', '詳細ジャンル', '金額', '支払方法', 'メモ'];
-  const rows = [];
-  [...mData.transactions]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .forEach(tx => {
-      if (tx.items && tx.items.length > 0) {
-        tx.items.forEach(it => {
-          rows.push([tx.date, tx.store, it.name, it.category, it.subcat || '', it.price, tx.payment, tx.memo || '']);
-        });
-      } else {
-        rows.push([tx.date, tx.store, tx.store, tx.category, '', tx.amount, tx.payment, tx.memo || '']);
-      }
-    });
-  return [header, ...rows];
-}
-
-function buildSummaryRows(mData) {
-  const s = calcMonthStats(mData);
-  const rows = [
-    ['収入項目', '金額'],
-    ['給料', mData.income.salary || 0],
-    ['賞与', mData.income.bonus || 0],
-    ['その他', mData.income.other || 0],
-    ['支出合計', '予算', '実際の支出', '差額']
-  ];
-  mData.fixedCosts.forEach(f => {
-    const act = f.paid ? getFixedEffectiveActual(f) : 0;
-    rows.push([f.name, f.budget, act, f.budget - act]);
-  });
-  MAIN_CATEGORIES.forEach(cat => {
-    const b = mData.variableBudgets[cat] || 0;
-    const a = s.varActualByCat[cat] || 0;
-    rows.push([cat, b, a, b - a]);
-  });
-  rows.push(['貯蓄項目', '金額']);
-  rows.push(['紀陽', mData.savings.kiyo || 0]);
-  rows.push(['NISA', mData.savings.nisa || 0]);
-  rows.push(['支払方法', '金額']);
-  Object.entries(s.payTotals).forEach(([k, v]) => rows.push([k, v]));
-  rows.push(['楽天ペイ満額目標', s.rakutenTargetPool, '楽天ペイ前月繰越', s.rakutenCarryover]);
-  rows.push(['楽天ペイチャージ額', s.rakutenCharge, 'クレカ請求予定合計', s.creditCardBillTotal]);
-  rows.push(['自販機合計', s.vendingTotal, '貯金予算', s.savingsBudget]);
-  rows.push(['楽天ペイ残金', s.rakutenPayRemaining, '実際の貯金', s.actualBalanceSalary]);
-  rows.push(['予算合計', '支出合計', '差額', '収入－支出']);
-  rows.push([s.totalBudget, s.totalActual, s.totalBudget - s.totalActual, s.actualBalanceSalary]);
   return rows;
+}
+
+function runCardReconciliation() {
+  const raw = document.getElementById('cardReconcileInput').value;
+  const resultBox = document.getElementById('cardReconcileResult');
+  const stmtRows = parseCardStatementLines(raw);
+
+  if (stmtRows.length === 0) {
+    resultBox.innerHTML = '';
+    return;
+  }
+
+  const m = getMonthData();
+  const cardTxs = m.transactions.filter(t => t.payment === 'クレジット');
+  const usedTxIds = new Set();
+
+  const matched = [];
+  const diffAmountList = [];
+  const missingInBook = [];
+
+  stmtRows.forEach((row, idx) => {
+    let foundExact = cardTxs.find(tx =>
+      !usedTxIds.has(tx.id) &&
+      Number(tx.amount) === row.amount &&
+      (
+        normalizeStatementText(tx.store).includes(normalizeStatementText(row.rawStore)) ||
+        normalizeStatementText(row.rawStore).includes(normalizeStatementText(tx.store)) ||
+        (row.aliasLabel && normalizeStatementText(tx.store).includes(normalizeStatementText(row.aliasLabel)))
+      )
+    );
+
+    if (!foundExact) {
+      foundExact = cardTxs.find(tx => !usedTxIds.has(tx.id) && Number(tx.amount) === row.amount);
+    }
+
+    if (foundExact) {
+      usedTxIds.add(foundExact.id);
+      matched.push({ stmt: row, tx: foundExact });
+      return;
+    }
+
+    const foundNameOnly = cardTxs.find(tx =>
+      !usedTxIds.has(tx.id) &&
+      (
+        normalizeStatementText(tx.store).includes(normalizeStatementText(row.rawStore)) ||
+        normalizeStatementText(row.rawStore).includes(normalizeStatementText(tx.store)) ||
+        (row.aliasLabel && normalizeStatementText(tx.store).includes(normalizeStatementText(row.aliasLabel)))
+      )
+    );
+
+    if (foundNameOnly) {
+      usedTxIds.add(foundNameOnly.id);
+      diffAmountList.push({ stmt: row, tx: foundNameOnly });
+    } else {
+      missingInBook.push({ stmt: row, idx });
+    }
+  });
+
+  const extraInBook = cardTxs.filter(tx => !usedTxIds.has(tx.id));
+  const stmtTotal = stmtRows.reduce((s, r) => s + r.amount, 0);
+
+  let html = `
+    <div style="background:var(--pink-50);border:1.5px solid var(--pink-200);border-radius:14px;padding:10px 12px;margin-bottom:10px;">
+      <div style="font-weight:800;font-size:13px;color:var(--pink-600);">
+        📊 照合結果（明細 ${stmtRows.length}件 ／ 合計 ${fmtYen(stmtTotal)}）
+      </div>
+      <div style="font-size:12px;color:var(--text-sub);margin-top:4px;">
+        ✅ 完全一致：<b>${matched.length}件</b> ／ ⚠️ 金額ズレ：<b>${diffAmountList.length}件</b> ／ 🆕 家計簿に未登録：<b>${missingInBook.length}件</b>
+      </div>
+    </div>
+  `;
+
+  if (missingInBook.length > 0) {
+    html += `<div style="font-weight:800;font-size:12.5px;color:var(--red);margin-bottom:6px;">🆕 家計簿にまだ登録されていない明細（ワンタップで追加できるよっ♪）</div>`;
+    missingInBook.forEach(({ stmt }) => {
+      const storeToAdd = stmt.aliasLabel || stmt.rawStore;
+      html += `
+        <div class="tx-item" style="border-color:#fecaca;background:#fffafb;">
+          <div class="tx-top">
+            <div>
+              <div class="tx-store">${escapeHtml(stmt.displayStore)}</div>
+              <div class="tx-meta"><span>${escapeHtml(stmt.date)}</span><span class="badge">${escapeHtml(stmt.aliasCat)}</span></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="tx-amount">${fmtYen(stmt.amount)}</span>
+              <button class="btn btn-primary btn-sm" onclick="addMissingCardTx('${escapeHtml(stmt.date)}','${escapeHtml(storeToAdd)}',${stmt.amount},'${escapeHtml(stmt.aliasCat)}')">＋登録</button>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  if (diffAmountList.length > 0) {
+    html += `<div style="font-weight:800;font-size:12.5px;color:#b45309;margin:10px 0 6px;">⚠️ お店は同じだけど金額が違う明細（確定額に合わせられるよっ）</div>`;
+    diffAmountList.forEach(({ stmt, tx }) => {
+      html += `
+        <div class="tx-item" style="border-color:#fde68a;background:#fffbeb;">
+          <div class="tx-top">
+            <div>
+              <div class="tx-store">${escapeHtml(tx.store)} → ${escapeHtml(stmt.displayStore)}</div>
+              <div class="tx-meta"><span>家計簿: ${fmtYen(tx.amount)}</span><span>／</span><span>明細確定額: <b>${fmtYen(stmt.amount)}</b></span></div>
+            </div>
+            <button class="btn btn-mint btn-sm" onclick="syncTxAmountWithStatement('${tx.id}', ${stmt.amount})">確定額に更新</button>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  if (matched.length > 0) {
+    html += `<div style="font-weight:800;font-size:12.5px;color:var(--mint);margin:10px 0 6px;">✅ 家計簿とバッチリ一致した明細（${matched.length}件）</div>`;
+    matched.forEach(({ stmt, tx }) => {
+      html += `
+        <div class="tx-item" style="padding:7px 11px;border-color:#a7f3d0;">
+          <div class="tx-top">
+            <span style="font-size:12.5px;font-weight:700;">${escapeHtml(stmt.date)} ${escapeHtml(tx.store)}</span>
+            <span style="font-size:13px;font-weight:800;color:var(--mint);">${fmtYen(stmt.amount)} ✓</span>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  if (extraInBook.length > 0) {
+    html += `<div style="font-weight:800;font-size:12px;color:var(--text-sub);margin:10px 0 6px;">📌 家計簿にはあるけど今回の明細テキストに無かったクレカ記録（${extraInBook.length}件）</div>`;
+    extraInBook.forEach(tx => {
+      html += `
+        <div class="tx-item" style="padding:7px 11px;opacity:0.85;">
+          <div class="tx-top">
+            <span style="font-size:12px;">${escapeHtml(tx.date)} ${escapeHtml(tx.store)}</span>
+            <span style="font-size:12.5px;font-weight:700;">${fmtYen(tx.amount)}</span>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  resultBox.innerHTML = html;
+}
+
+function addMissingCardTx(date, store, amount, category) {
+  const m = getMonthData();
+  const subcat = guessSubcategory(store, store, category);
+  m.transactions.unshift({
+    id: 'tx_' + Date.now(),
+    date,
+    store,
+    amount: Number(amount),
+    payment: 'クレジット',
+    category,
+    memo: 'クレカ明細照合より追加',
+    items: [{ name: store, price: Number(amount), category, subcat }]
+  });
+  saveData();
+  renderAll();
+  runCardReconciliation();
+  showToast(`💖 ${store}（${fmtYen(amount)}）を家計簿に追加したよっ！`);
+}
+
+function syncTxAmountWithStatement(txId, newAmount) {
+  const m = getMonthData();
+  const tx = m.transactions.find(t => t.id === txId);
+  if (!tx) return;
+  tx.amount = Number(newAmount);
+  if (Array.isArray(tx.items) && tx.items.length === 1) {
+    tx.items[0].price = Number(newAmount);
+  }
+  saveData();
+  renderAll();
+  runCardReconciliation();
+  showToast(`✨ 金額を確定額（${fmtYen(newAmount)}）に更新したよっ！`);
+}
+
+function clearCardReconcile() {
+  document.getElementById('cardReconcileInput').value = '';
+  document.getElementById('cardReconcileResult').innerHTML = '';
+}
+
+function ensureMonthExists(monthKey) {
+  if (appData.months[monthKey]) return;
+  const keys = Object.keys(appData.months).sort();
+  const prevKey = keys[keys.length - 1];
+  const prev = appData.months[prevKey];
+  const prevMetrics = calcMonthMetrics(prevKey);
+  const carry = prevMetrics ? Math.max(0, Math.round(prevMetrics.rakutenBalance)) : 0;
+  const targetPool = prev ? (Number(prev.rakutenTargetPool) || 35000) : 35000;
+  const suggestedCharge = Math.max(0, targetPool - carry);
+
+  appData.months[monthKey] = {
+    income: prev ? { ...prev.income } : { salary: 200000, bonus: 0, other: 0 },
+    savings: prev ? { ...prev.savings } : { kiyo: 100000, nisa: 0 },
+    rakutenTargetPool: targetPool,
+    rakutenCarryover: carry,
+    rakutenCharge: suggestedCharge,
+    scheduledSubs: prev && Array.isArray(prev.scheduledSubs)
+      ? prev.scheduledSubs.map(s => ({ ...s, paid: false }))
+      : getDefaultScheduledSubs(),
+    fixedCosts: prev
+      ? prev.fixedCosts.map(f => ({ ...f, actual: null, paid: false }))
+      : getInitialData().months['2026-12'].fixedCosts,
+    variableBudgets: prev
+      ? { ...prev.variableBudgets }
+      : { '食費、日用品': 35000, 'サブスク': 3585, '娯楽等': 20000, '雑費': 5000, 'ガソリン': 3000 },
+    transactions: []
+  };
+}
+
+function buildSheetRows(type) {
+  const m = calcMonthMetrics();
+  if (type === 'variable') {
+    const header = ['日付', '項目', '詳細', '金額', '支払方法', 'メモ'];
+    const rows = m.transactions.map(t => [
+      t.date,
+      t.category,
+      t.store,
+      Number(t.amount) || 0,
+      t.payment,
+      t.memo || ''
+    ]);
+    return [header, ...rows];
+  } else if (type === 'items') {
+    const header = ['日付', '店名', '大ジャンル', '細分類', '商品名', '金額', '支払方法'];
+    const rows = [];
+    m.transactions.forEach(t => {
+      const list = (Array.isArray(t.items) && t.items.length > 0)
+        ? t.items
+        : [{ name: t.store, price: t.amount, category: t.category, subcat: guessSubcategory(t.store, t.store, t.category) }];
+      list.forEach(it => {
+        rows.push([
+          t.date,
+          t.store,
+          it.category || t.category,
+          it.subcat || guessSubcategory(it.name, t.store, it.category || t.category),
+          it.name,
+          Number(it.price) || 0,
+          t.payment
+        ]);
+      });
+    });
+    return [header, ...rows];
+  } else {
+    const rows = [
+      ['対象年月', m.monthKey],
+      ['収入合計', m.incomeTotal],
+      ['貯蓄合計', m.savingsTotal],
+      ['固定費合計（実績・見込）', m.fixedEffectiveTotal],
+      ['変動費予算合計', m.varBudgetTotal],
+      ['変動費支出合計（確定）', m.varSpentConfirmed],
+      ['変動費支出合計（予定込）', m.varSpentProjected],
+      ['楽天ペイ残高', m.rakutenBalance],
+      ['クレカ使用額（予定込）', m.creditProjected],
+      ['残り使えるお金', m.remainingTotal],
+      ['', ''],
+      ['ジャンル別内訳', '予算', '支出（予定込）', '残り']
+    ];
+    MAIN_CATEGORIES.forEach(cat => {
+      const b = Number(m.variableBudgets[cat]) || 0;
+      const s = Number(m.varByCat[cat]) || 0;
+      rows.push([cat, b, s, b - s]);
+    });
+    return rows;
+  }
+}
+
+function copySheetTSV(type) {
+  const rows = buildSheetRows(type);
+  const tsv = rows.map(r => r.join('\t')).join('\n');
+  navigator.clipboard?.writeText(tsv).then(() => {
+    showToast('📋 スプレッドシート貼り付け用データをコピーしたよっ♡');
+  }).catch(() => {
+    showToast('⚠️ クリップボードのコピーに失敗しちゃった…');
+  });
+}
+
+function downloadCSV(type) {
+  const rows = buildSheetRows(type);
+  const csv = '\uFEFF' + rows.map(r =>
+    r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+  ).join('\r\n');
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `マシロ家計簿_${appData.currentMonth}_${type}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('📥 CSVファイルをダウンロードしたよっ♪');
+}
+
+function exportFullBackup() {
+  const json = JSON.stringify(appData, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mashiro_kakeibo_backup_${getTodayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('💾 全データバックアップを保存したよっ♡');
+}
+
+function importFullBackup(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed && parsed.months) {
+        parsed.images = { ...getEmptyImagesMap(), ...(parsed.images || {}) };
+        appData = parsed;
+        saveData();
+        renderAll();
+        showToast('💖 バックアップからデータを復元したよっ！');
+      } else {
+        showToast('⚠️ ファイルの形式が違うみたい…');
+      }
+    } catch (err) {
+      showToast('⚠️ 読み込みに失敗しちゃった…');
+    }
+  };
+  reader.readAsText(file);
 }
