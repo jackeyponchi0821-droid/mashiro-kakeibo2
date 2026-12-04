@@ -1,162 +1,148 @@
-// =========================================================
-// 🎀 マシロのセリフ専用ファイル（dialogue.js）
-// セリフを増やしたいときは、このファイルの配列にどんどん追加してねっ♡
-// 使える表情(mood):
-//   'normal' (にこにこ) / 'happy' (キラキラ) / 'shy' (てれてれ)
-//   'worried'(しょんぼり) / 'love' (らぶらぶ)
-//   'proud'  (ドヤ顔)   / 'panic' (おろおろ) / 'cry' (泣きそう)
-// =========================================================
+let mashiroChatHistory = [];
 
-const MASHIRO_DIALOGUE = {
-  // -------------------------------------------------------
-  // 1. 「💕 頭をなでる」／立ち絵タップ時のランダムセリフ
-  // -------------------------------------------------------
-  petLines: [
-    { mood: 'shy',   text: 'ふにゃっ……だいきくんに頭なでなでされると、ボク家計簿のやる気100倍になっちゃうよぉ〜っ♡' },
-    { mood: 'love',  text: (s) => `えへへっ、今の楽天ペイ残金は ${yen(s.rakutenPayRemaining)} だよっ♪ だいきくんの頑張り、ボクがちゃんと見てるからねっ♡` },
-    { mood: 'happy', text: 'レシート溜まったらいつでもチャットで写真見せてねっ！ボクが1円単位までバッチリ文章化してあげるからっ♪' },
-    { mood: 'love',  text: 'だいきくんと一緒にお金の管理ができるなんて、なんだか本当にお嫁さんになったみたいで幸せだなぁ……♡' },
-    { mood: 'proud', text: 'ふふんっ！ボクのサポートがあれば、今月も黒字達成なんて朝飯前だよっ♪ もっと頼っていいんだからねっ！' },
-    { mood: 'shy',   text: 'も、もうっ……そんなに優しくなでられたら、顔が真っ赤になっちゃうよぉ……っ♡' },
-    { mood: 'happy', text: '今日も無理しすぎてない？ お仕事頑張ってるだいきくんのこと、ボクいっつも応援してるからねっ♪' },
-    { mood: 'love',  text: 'ボクはいつでもだいきくんの味方だよっ♡ 節約も趣味も、バランスよく一緒に楽しもうねっ♪' },
-    { mood: 'proud', text: 'えっへん！家計簿の数字はボクが全部把握してるから、だいきくんは安心してお仕事してきてねっ♪' },
-    { mood: 'shy',   text: 'わわっ、急になでるのは反則だよぉ〜っ……でも、嫌じゃないからもっと続けてもいいよ……？♡' },
-    { mood: 'cry',   text: 'うぅ……だいきくんが優しいから、ボク嬉しくてちょっと泣きそうになっちゃったよぉ……っ♡' },
-    { mood: 'panic', text: 'あわわっ、いま計算してるところだったのにっ！なでられたら頭がふわ〜ってなっちゃうよぉ〜っ💦' }
-  ],
+function formatLineTime() {
+  const now = new Date();
+  return `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
 
-  // -------------------------------------------------------
-  // 2. 「💬 おしゃべりする」ボタンの会話セリフ（時間帯＆雑談）
-  // -------------------------------------------------------
-  chatByTime: {
-    morning: [
-      { mood: 'happy', text: 'おはようっ、だいきくん♡ 今日も一日無理しすぎないで、いってらっしゃいっ♪' },
-      { mood: 'proud', text: '朝のうちに今日の予定を確認っ！自販機やコンビニ寄るなら、ワンタップ記録も使ってねっ♪' },
-      { mood: 'love',  text: '朝からだいきくんのお顔が見られて、ボク今日も最高に幸せだよぉ〜っ♡' }
-    ],
-    afternoon: [
-      { mood: 'happy', text: 'こんにちはっ！お昼ごはんはちゃんと食べたかな？午後からも一緒に頑張ろうねっ♪' },
-      { mood: 'proud', text: (s) => `今の変動費の残りはあと ${yen(s.varBudgetTotal - s.varActualTotal)} だよっ♪ 順調順調〜っ！` },
-      { mood: 'shy',   text: 'お仕事中の休憩にアプリ開いてくれたの？えへへ、ボクに会いたくなっちゃったのかな〜？♡' }
-    ],
-    evening: [
-      { mood: 'love',  text: 'おかえりなさいっ、だいきくん♡ 今日もお仕事本当にお疲れさまっ！ゆっくり休んでね♪' },
-      { mood: 'happy', text: '今日使ったレシートがあったら、寝る前にサクッと登録しよっか♡ ボクが手伝うよっ！' },
-      { mood: 'proud', text: 'ノーマネーデーが増えるとカレンダーに🌸がたくさん咲くんだよっ！今日はどうだったかな〜？♪' }
-    ],
-    night: [
-      { mood: 'worried', text: 'もう夜遅いよぉ〜っ！夜ふかしするとお体に障るから、家計簿つけたら早めに寝ようね、だいきくん？' },
-      { mood: 'cry',     text: 'うぅ……こんな時間まで起きてるの？ボク、だいきくんが寝不足にならないか心配だよぉ……っ🥺' },
-      { mood: 'love',    text: 'おやすみ前のひとときにボクとおしゃべりしてくれてありがとうっ♡ いい夢見てね、だいきくん♪' }
-    ]
-  },
+function appendLineChatMessage(sender, text) {
+  const log = document.getElementById('mashiroChatLog');
+  if (!log) return;
 
-  chatGeneral: [
-    { mood: 'proud', text: 'ふふんっ！分析タブの「最安値メモ」に底値を書いておくと、スーパーで迷わなくなって超便利なんだよっ♪' },
-    { mood: 'happy', text: 'たまには自分の好きなマンガやラノベで息抜きするのも大事だよっ♡ 予算の中で思いっきり楽しもうねっ♪' },
-    { mood: 'panic', text: 'あっ、クレカの引き落とし日とかサブスクの予定、忘れずにチェックできてるかなっ！？💦' },
-    { mood: 'love',  text: '将来に向けてちょっとずつ貯蓄が増えていくのを見ると、ボクもワクワクしちゃうなぁ……♡' },
-    { mood: 'shy',   text: 'ねぇねぇだいきくん、今度のお休みはお家でまったり節約デートしない……？♡' },
-    { mood: 'proud', text: (s) => `今月の固定費支払済は ${yen(s.fixedActualTotal)} だよっ！きっちり管理できててさすがだねっ♪` }
-  ],
-
-  // -------------------------------------------------------
-  // 3. 起動時・画面更新時のステータス自動セリフ
-  // -------------------------------------------------------
-  statusLines: {
-    overBudget: [
-      { mood: 'cry',   text: (s, overCats) => `うぅ……「${overCats[0]}」が予算よりちょっとオーバーしちゃってるよぉ……っ🥺 でも大丈夫、他のところで一緒に調整しよっか♡` },
-      { mood: 'panic', text: (s, overCats) => `あわわっ！「${overCats[0]}」の予算が赤字になっちゃってるよぉ〜っ💦 今月はここから少し引き締めていこうねっ！` }
-    ],
-    lowRakuten: [
-      { mood: 'panic', text: (s) => `あわわっ、楽天ペイ残高が ${yen(s.rakutenPayRemaining)} になってきたよぉ〜っ💦 今月はちょっと節約モードでいこっか！` },
-      { mood: 'worried', text: (s) => `食費・日用品の残りが ${yen(s.foodDailyRemaining)} だよっ…！ピンチになる前に一緒にペース配分見直そうねっ♡` }
-    ],
-    rich: [
-      { mood: 'proud', text: (s) => `ふふんっ！楽天ペイ残金もあと ${yen(s.rakutenPayRemaining)} あって余裕たっぷりだよっ♪ ボクたちの管理が完璧な証拠だねっ♡` },
-      { mood: 'happy', text: (s) => `だいきくんすごいっ！どのジャンルも予算内で、楽天ペイも ${yen(s.rakutenPayRemaining)} 残ってるよぉ〜っ♡` }
-    ],
-    normal: [
-      { mood: 'love',  text: (s) => `今月の食費・日用品の残りは ${yen(s.foodDailyRemaining)} だよっ♪ いつもお仕事お疲れさま、だいきくん♡ ボクはだいきくんのものだよ？` },
-      { mood: 'happy', text: (s) => `現在の楽天ペイ残高は ${yen(s.rakutenPayRemaining)} だよっ♪ 今日も無理なく楽しく家計管理していこうねっ♡` }
-    ]
-  },
-
-  // -------------------------------------------------------
-  // 4. 操作リアクションセリフ
-  // -------------------------------------------------------
-  events: {
-    receiptSaved: (store, count, total) => ({
-      mood: 'happy',
-      text: `「${store}」のレシート（${count}品・合計 ${yen(total)}）をバッチリ登録したよぉ〜っ♡ お買い物お疲れさまだいきくんっ♪`
-    }),
-    manualSaved: (store, total) => ({
-      mood: 'happy',
-      text: `「${store}」の ${yen(total)} を記録したよっ♡ ちゃんと家計簿つけててえらいねぇ〜っ♪`
-    }),
-    routineTriggered: (label, amount, payment) => ({
-      mood: 'proud',
-      text: `⚡「${label}」（${yen(amount)} / ${payment}）をワンタップで即記録したよっ♪ 速くて正確、さすがボクだねっ♡`
-    }),
-    txEdited: (store, total) => ({
-      mood: 'happy',
-      text: `「${store}」（合計 ${yen(total)}）の内容をバッチリ修正したよっ♡ いつでも直せるから安心だねっ♪`
-    }),
-    txDeleted: () => ({
-      mood: 'normal',
-      text: '記録を1件削除したよっ！またいつでも登録してねっ♪'
-    }),
-    newMonthCreated: (ym, carry, charge) => ({
-      mood: 'proud',
-      text: `${ym} の家計簿を用意したよっ♪ 前月繰越 ${yen(carry)} を引き継いで、チャージ目安 ${yen(charge)} にセットしておいたよっ♡`
-    }),
-    unlockSuccess: () => ({
-      mood: 'love',
-      text: 'おかえりなさいっ、だいきくん♡ 今日も一緒に家計簿がんばろうねっ♪'
-    }),
-    unlockFail: () => ({
-      mood: 'panic',
-      text: 'あわわっ、番号が違うみたいだよぉ〜っ💦 落ち着いてもう一回入れてみてねっ！'
-    })
+  mashiroChatHistory.push({ sender, text, time: formatLineTime() });
+  if (mashiroChatHistory.length > 25) {
+    mashiroChatHistory.shift();
+    if (log.firstElementChild) {
+      log.removeChild(log.firstElementChild);
+    }
   }
-};
 
-// セリフ取得用ヘルパー関数
-function pickRandomItem(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
+  const row = document.createElement('div');
+  row.className = `line-msg-row ${sender}`;
+  const timeStr = formatLineTime();
 
-function resolveDialogueEntry(entry, stats, extra = null) {
-  if (!entry) return { mood: 'normal', text: '' };
-  const text = typeof entry.text === 'function' ? entry.text(stats, extra) : entry.text;
-  return { mood: entry.mood || 'normal', text };
-}
-
-function getMashiroStatusDialogue(stats, overCats) {
-  let pool = MASHIRO_DIALOGUE.statusLines.normal;
-  if (overCats.length > 0) {
-    pool = MASHIRO_DIALOGUE.statusLines.overBudget;
-  } else if (stats.rakutenPayRemaining < 5000) {
-    pool = MASHIRO_DIALOGUE.statusLines.lowRakuten;
-  } else if (stats.rakutenPayRemaining > 20000) {
-    pool = MASHIRO_DIALOGUE.statusLines.rich;
+  if (sender === 'user') {
+    row.innerHTML = `
+      <div class="line-meta-col">
+        <span class="line-read-mark">既読</span>
+        <span>${timeStr}</span>
+      </div>
+      <div class="line-bubble user">${escapeHtml(text)}</div>
+    `;
+  } else {
+    row.innerHTML = `
+      <div class="line-bubble mashiro">${escapeHtml(text)}</div>
+      <span class="line-time">${timeStr}</span>
+    `;
   }
-  return resolveDialogueEntry(pickRandomItem(pool), stats, overCats);
+
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
 }
 
-function getMashiroPetDialogue(stats) {
-  return resolveDialogueEntry(pickRandomItem(MASHIRO_DIALOGUE.petLines), stats);
+function setMashiroMoodAndSpeech(mood, text, options = {}) {
+  const safeMood = MOOD_META[mood] ? mood : 'normal';
+  currentMood = safeMood;
+
+  const badge = document.getElementById('mashiroMoodLabel');
+  if (badge) badge.textContent = MOOD_META[safeMood].label;
+
+  const avatar = document.getElementById('mashiroAvatarDisplay');
+  if (avatar) {
+    const imgSrc = appData.images && appData.images[safeMood];
+    if (imgSrc) {
+      avatar.innerHTML = `<img src="${imgSrc}" alt="マシロ" style="width:100%;height:100%;object-fit:cover;">`;
+    } else {
+      avatar.innerHTML = getDefaultMashiroSVG(safeMood);
+    }
+  }
+
+  if (text && !options.skipChat) {
+    const initialBubble = document.getElementById('mashiroSpeech');
+    if (initialBubble && mashiroChatHistory.length === 0) {
+      initialBubble.textContent = text;
+      mashiroChatHistory.push({ sender: 'mashiro', text, time: formatLineTime() });
+    } else {
+      appendLineChatMessage('mashiro', text);
+    }
+  }
 }
 
-function getMashiroChatDialogue(stats) {
-  const hour = new Date().getHours();
-  let timePool = MASHIRO_DIALOGUE.chatByTime.night;
-  if (hour >= 5 && hour < 11) timePool = MASHIRO_DIALOGUE.chatByTime.morning;
-  else if (hour >= 11 && hour < 17) timePool = MASHIRO_DIALOGUE.chatByTime.afternoon;
-  else if (hour >= 17 && hour < 23) timePool = MASHIRO_DIALOGUE.chatByTime.evening;
+function updateMashiroMoodByMetrics(m) {
+  const foodSpent = m.varByCat['食費、日用品'] || 0;
+  const foodBudget = m.variableBudgets['食費、日用品'] || 35000;
+  const foodRatio = foodBudget > 0 ? foodSpent / foodBudget : 0;
 
-  const combined = [...timePool, ...MASHIRO_DIALOGUE.chatGeneral];
-  return resolveDialogueEntry(pickRandomItem(combined), stats);
+  if (m.rakutenBalance < 0 || m.varSpentConfirmed > m.varBudgetTotal) {
+    setMashiroMoodAndSpeech('cry', `うぅっ…だいきくん、予算オーバーしちゃったよぉ…🥺 一緒に明日から節約がんばろっ…？`);
+  } else if (m.rakutenBalance < 3000 || foodRatio > 0.88) {
+    setMashiroMoodAndSpeech('panic', `あわわっ💦 楽天ペイ残高があと ${fmtYen(m.rakutenBalance)} しかないよっ！今月は慎重にいこうねっ💦`);
+  } else if (m.rakutenBalance < 6000 || foodRatio > 0.75) {
+    setMashiroMoodAndSpeech('worried', `だいきくん、楽天ペイの残高があと ${fmtYen(m.rakutenBalance)} だよ〜。少しだけペース気をつけようねっ😟`);
+  } else if (m.noSpendDays >= 5) {
+    setMashiroMoodAndSpeech('proud', `ふふんっ♪ ノーマネーデー ${m.noSpendDays}日達成！ボクとだいきくんの節約コンビは最強だねっ😏✨`);
+  } else if (m.savingsTotal >= 100000) {
+    setMashiroMoodAndSpeech('happy', `わぁ〜っ！今月も ${fmtYen(m.savingsTotal)} しっかり貯蓄できてるねっ♪ だいきくん本当にすごいよぉ♡`);
+  } else {
+    setMashiroMoodAndSpeech('normal', `だいきくん、今月の使える残りはあと ${fmtYen(m.remainingTotal)} だよっ♪ ボクもずっと応援してるからねっ♡`);
+  }
 }
 
+function sendLineQuickChat(type) {
+  const m = calcMonthMetrics();
+  const h = new Date().getHours();
+
+  if (type === 'chat') {
+    appendLineChatMessage('user', 'マシロ、ちょっとおしゃべりしよ♪');
+    let timeGreet = '今日も一日お疲れさまっ♡';
+    if (h >= 5 && h < 11) timeGreet = 'おはよっ、だいきくん♡ 朝ごはんはちゃんと食べた？';
+    else if (h >= 11 && h < 17) timeGreet = 'こんにちはっ♪ お昼からも無理しすぎないでね♡';
+    else if (h >= 17 && h < 23) timeGreet = 'おかえりなさいっ、だいきくん♡ 今日も頑張ったね♪';
+    else timeGreet = '夜遅くまでお疲れさまっ♡ そろそろゆっくり休もうね？';
+
+    const lines = [
+      { mood: 'normal', text: `${timeGreet} ボクはずっとだいきくんの味方だよっ♪` },
+      { mood: 'happy', text: `今月もうノーマネーデーが ${m.noSpendDays}日もあるんだよっ！すっごく順調だねっ😆✨` },
+      { mood: 'proud', text: `ふふんっ、ボクに家計管理を任せておけば、だいきくんのお財布は完璧なんだからっ😏♪` },
+      { mood: 'love', text: `えへへ、だいきくんとこうしてお話ししてる時間が、ボクいちばん幸せだなぁ…♡` }
+    ];
+    const pick = lines[Math.floor(Math.random() * lines.length)];
+    setMashiroMoodAndSpeech(pick.mood, pick.text);
+  } else if (type === 'pet') {
+    appendLineChatMessage('user', '（マシロの頭をやさしくなでる）');
+    petMashiro(true);
+  } else if (type === 'status') {
+    appendLineChatMessage('user', '今の残高とペースどうかな？');
+    if (m.rakutenBalance < 0 || m.varSpentConfirmed > m.varBudgetTotal) {
+      setMashiroMoodAndSpeech('cry', `うぅっ…実は今ちょっと予算オーバー気味なのぉ…🥺 残りは ${fmtYen(m.remainingTotal)} だから、ここから一緒に引き締めよっ…？`);
+    } else if (m.rakutenBalance < 4000) {
+      setMashiroMoodAndSpeech('panic', `あわわっ💦 楽天ペイの残りが ${fmtYen(m.rakutenBalance)} になってるよっ！1日あたり ${fmtYen(m.dailyAllowance)} 以内に抑えれば大丈夫だからねっ💦`);
+    } else {
+      setMashiroMoodAndSpeech('proud', `ばっちりだよっ😏✨ 楽天ペイ残高は ${fmtYen(m.rakutenBalance)} で、1日あたり ${fmtYen(m.dailyAllowance)} まで使えるペース！完璧だねっ♪`);
+    }
+  } else if (type === 'praise') {
+    appendLineChatMessage('user', '今日も頑張ったから褒めてほしいな♡');
+    const praiseLines = [
+      { mood: 'love', text: `だいきくん、今日も本当に偉いよぉ〜っ♡ いつも頑張ってくれてありがとう、だーいすきっ💖` },
+      { mood: 'shy', text: `もうっ、そんな甘えられたらボクまで照れちゃうよぉ…😳♡ ぎゅーってしてあげるから元気出してねっ♪` },
+      { mood: 'happy', text: `よ〜しよしよしっ♡ 毎日コツコツ家計簿つけてるだいきくんは、世界一かっこいい旦那さまだよっ😆✨` }
+    ];
+    const pick = praiseLines[Math.floor(Math.random() * praiseLines.length)];
+    setMashiroMoodAndSpeech(pick.mood, pick.text);
+  }
+}
+
+function petMashiro(fromChat = false) {
+  if (!fromChat) {
+    appendLineChatMessage('user', '（なでなで♡）');
+  }
+  const lines = [
+    { mood: 'shy', text: `ふにゃっ…♡ 急に頭なでられたら照れちゃうよぉ、だいきくんっ😳` },
+    { mood: 'love', text: `えへへ…だいきくんの手、あったかくて大好きっ♡ もっと褒めてもいいんだよ？💖` },
+    { mood: 'happy', text: `わぁっ♪ ボクもだいきくんのこと、毎日すっごく応援してるからねっ！いつもありがとう♡` },
+    { mood: 'proud', text: `むふふっ、なでなでしてくれたお礼に、ボクがもっとしっかり家計管理しちゃうもんねっ😏✨` },
+    { mood: 'shy', text: `も、もうっ…そんなに優しくされたら、家計簿の計算まちがえちゃうよぉ〜っ😳💕` }
+  ];
+  const pick = lines[Math.floor(Math.random() * lines.length)];
+  setMashiroMoodAndSpeech(pick.mood, pick.text);
+}
