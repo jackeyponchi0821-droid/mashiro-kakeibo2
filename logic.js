@@ -131,7 +131,7 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   upcomingSubs.sort((a, b) => Number(a.day) - Number(b.day));
 
   const varBudgetTotal = Object.values(m.variableBudgets).reduce((s, v) => s + (Number(v) || 0), 0);
-  const varSpentProjected = varSpentConfirmed + varBudgetTotal;
+  const varSpentProjected = varBudgetTotal;
 
   // 楽天ペイ：毎月35,000円になるようにチャージ
   const rakutenTargetPool = Number(m.rakutenTargetPool) || 35000;
@@ -146,12 +146,12 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const creditConfirmed = creditTxConfirmed + rakutenCharge;
   const creditProjected = creditTxConfirmed + rakutenCharge;
 
-  // 確定済支出 ＋ 未払固定費 ＋ 変動費予算（未払サブスク予定・未払変動費は含めない）
+  // 確定済支出 ＋ 見込み支出（固定費 ＋ 変動費予算）
   const totalExpenseConfirmed = fixedPaidTotal + varSpentConfirmed;
-  const futureProjectedExpense = fixedUnpaidTotal + varBudgetTotal;
-  const totalExpenseProjected = totalExpenseConfirmed + futureProjectedExpense;
+  const totalExpenseProjected = fixedEffectiveTotal + varBudgetTotal;
+  const futureProjectedExpense = Math.max(0, totalExpenseProjected - totalExpenseConfirmed);
 
-  // 残り使えるお金：通常収入 − 見込み支出（貯蓄分は引かない）
+  // 残り使えるお金：通常収入 − 見込み支出
   const remainingTotal = regularIncomeTotal - totalExpenseProjected;
   const remainingWithBonus = incomeTotal - totalExpenseProjected;
 
