@@ -83,7 +83,7 @@ function switchMonth(monthKey) {
   saveData();
   renderAll();
   const m = calcMonthMetrics();
-  if (typeof updateMashiroMoodByMetrics === 'function') updateMashiroMoodByMetrics(m);
+  updateMashiroMoodByMetrics(m);
 }
 
 function openNewMonthModal() {
@@ -117,9 +117,7 @@ function createNewMonth() {
   saveData();
   closeModal('newMonthModal');
   renderAll();
-  if (typeof setMashiroMoodAndSpeech === 'function') {
-    setMashiroMoodAndSpeech('happy', `${val.replace('-', '年')}月の新しい家計簿を作ったよっ♡ 今月も一緒に楽しくやりくりしようねっ♪`);
-  }
+  setMashiroMoodAndSpeech('happy', `${val.replace('-', '年')}月の新しい家計簿を作ったよっ♡ 今月も一緒に楽しくやりくりしようねっ♪`);
   showToast(`📅 ${val} の家計簿を作成したよっ！`);
 }
 
@@ -222,9 +220,7 @@ function quickRecordRoutine(id) {
   });
   saveData();
   renderAll();
-  if (typeof setMashiroMoodAndSpeech === 'function') {
-    setMashiroMoodAndSpeech('happy', `${r.icon || '⚡'}「${r.label}」（${fmtYen(r.amount)}）をワンタップで記録したよっ♡ 楽ちんだねっ♪`);
-  }
+  setMashiroMoodAndSpeech('happy', `${r.icon || '⚡'}「${r.label}」（${fmtYen(r.amount)}）をワンタップで記録したよっ♡ 楽ちんだねっ♪`);
   showToast(`⚡ ${r.label}（${fmtYen(r.amount)}）を記録したよっ！`);
 }
 
@@ -653,7 +649,6 @@ function deleteTransaction(id) {
   showToast('🗑️ 支出履歴を削除したよっ');
 }
 
-/* ===== レシート文章一括読込＆AI指示文コピー ===== */
 function copyAiPrompt(type) {
   const promptText = type === 'card'
     ? `このクレジットカード利用明細の画像（またはテキスト）を読み取って、1行ごとに以下の形式で出力してください。余計な説明は不要です。\n\n日付(YYYY-MM-DD) | 利用店名 | 金額(数字のみ)\n例：\n2026-12-01 | AMAZON DOWNLOADS | 750`
@@ -765,14 +760,11 @@ function commitReceiptText() {
   saveData();
   clearReceiptText();
   renderAll();
-  if (typeof setMashiroMoodAndSpeech === 'function') {
-    setMashiroMoodAndSpeech('happy', `${d.store}のレシート（${d.items.length}品・合計${fmtYen(d.total)}）をバッチリ登録したよっ♡`);
-  }
+  setMashiroMoodAndSpeech('happy', `${d.store}のレシート（${d.items.length}品・合計${fmtYen(d.total)}）をバッチリ登録したよっ♡`);
   switchTab('home');
   showToast(`💖 ${d.store}（${fmtYen(d.total)}）を登録したよっ！`);
 }
 
-/* ===== 手入力フォーム ===== */
 function initManualForm() {
   const dateEl = document.getElementById('manDate');
   if (dateEl && !dateEl.value) dateEl.value = getTodayISO();
@@ -864,9 +856,7 @@ function saveManualTransaction() {
   addManualItemRow();
 
   renderAll();
-  if (typeof setMashiroMoodAndSpeech === 'function') {
-    setMashiroMoodAndSpeech('happy', `${store}での支出（${fmtYen(totalAmount)}）をしっかり記録したよっ♡ お疲れさまっ♪`);
-  }
+  setMashiroMoodAndSpeech('happy', `${store}での支出（${fmtYen(totalAmount)}）をしっかり記録したよっ♡ お疲れさまっ♪`);
   switchTab('home');
   showToast(`💖 ${store}（${fmtYen(totalAmount)}）を登録したよっ！`);
 }
@@ -1275,7 +1265,6 @@ function openCardReconcileFromHome() {
   switchAnalyticsView('card');
 }
 
-/* ===== クレカ明細照合＆別名辞書 ===== */
 function clearCardReconcile() {
   document.getElementById('cardReconcileInput').value = '';
   document.getElementById('cardReconcileResult').innerHTML = '';
@@ -1393,7 +1382,6 @@ function deleteCardAlias(id) {
   runCardReconciliation();
 }
 
-/* ===== 分析タブ ===== */
 function renderAnalyticsAll() {
   const m = calcMonthMetrics();
   if (!m) return;
@@ -1668,7 +1656,6 @@ function renderItemDictionary() {
   `).join('');
 }
 
-/* ===== シート出力・バックアップ・マシロ立ち絵設定 ===== */
 function buildSheetRows(kind) {
   const m = calcMonthMetrics();
   const sorted = [...m.transactions].sort((a, b) => a.date.localeCompare(b.date));
@@ -1766,14 +1753,14 @@ function renderExportTab() {
   if (lbl) lbl.textContent = appData.currentMonth;
 
   const slotGrid = document.getElementById('mashiroImgSlots');
-  if (!slotGrid || typeof MOOD_META === 'undefined') return;
+  if (!slotGrid) return;
 
   slotGrid.innerHTML = Object.entries(MOOD_META).map(([moodKey, meta]) => {
     const imgSrc = appData.images[moodKey];
     return `
       <div class="img-slot">
         <div class="img-slot-preview">
-          ${imgSrc ? `<img src="${imgSrc}" alt="${escapeHtml(meta.label)}">` : (typeof getDefaultMashiroSVG === 'function' ? getDefaultMashiroSVG(moodKey) : '')}
+          ${imgSrc ? `<img src="${imgSrc}" alt="${escapeHtml(meta.label)}">` : getDefaultMashiroSVG(moodKey)}
         </div>
         <div style="font-size:11px;font-weight:800;margin-bottom:5px;">${escapeHtml(meta.slotName)}</div>
         <div style="display:flex;gap:4px;justify-content:center;">
@@ -1810,9 +1797,7 @@ function handleMashiroImageUpload(moodKey, event) {
       appData.images[moodKey] = canvas.toDataURL('image/png', 0.9);
       saveData();
       renderExportTab();
-      if (typeof setMashiroMoodAndSpeech === 'function') {
-        setMashiroMoodAndSpeech(moodKey, `${MOOD_META[moodKey].slotName} の新しいイラストをセットしたよっ♡ どうかな、似合ってる？♪`);
-      }
+      setMashiroMoodAndSpeech(moodKey, `${MOOD_META[moodKey].slotName} の新しいイラストをセットしたよっ♡ どうかな、似合ってる？♪`);
       updateAppIcons();
       showToast('🎀 マシロのイラストを保存したよっ！');
     };
@@ -1825,9 +1810,7 @@ function clearMashiroImage(moodKey) {
   appData.images[moodKey] = '';
   saveData();
   renderExportTab();
-  if (typeof setMashiroMoodAndSpeech === 'function') {
-    setMashiroMoodAndSpeech(currentMood, '', { skipChat: true });
-  }
+  setMashiroMoodAndSpeech(currentMood, '', { skipChat: true });
   showToast('イラストをリセットしたよっ');
 }
 
@@ -1871,7 +1854,7 @@ function checkInitialLock() {
   if (av) {
     av.innerHTML = appData.images.normal
       ? `<img src="${appData.images.normal}" style="width:100%;height:100%;object-fit:cover;">`
-      : (typeof getDefaultMashiroSVG === 'function' ? getDefaultMashiroSVG('normal') : '');
+      : getDefaultMashiroSVG('normal');
   }
   screen.classList.add('show');
 }
@@ -1909,12 +1892,130 @@ function updatePinDots() {
   });
 }
 
+/* ===== マシロ会話＆全8表情エンジン（ui.js内にも内蔵して確実に動作！） ===== */
+if (typeof currentMood === 'undefined') window.currentMood = 'normal';
+if (typeof moodLockUntil === 'undefined') window.moodLockUntil = 0;
+if (typeof MOOD_META === 'undefined') {
+  window.MOOD_META = {
+    normal: { label: 'にこにこ', slotName: '🌸 通常・にこにこ' },
+    happy: { label: 'キラキラ', slotName: '😆 節約達成・キラキラ' },
+    shy: { label: '照れ顔♡', slotName: '😳 照れ・ほめられ' },
+    love: { label: 'らぶらぶ♡', slotName: '💖 ご褒美・らぶらぶ' },
+    smug: { label: 'ドヤ顔♪', slotName: '😏 得意げ・ドヤ顔' },
+    flustered: { label: 'おろおろ💦', slotName: '💦 あわあわ・おろおろ' },
+    sad: { label: 'しょんぼり', slotName: '😥 心配・しょんぼり' },
+    cry: { label: 'うるうる', slotName: '🥹 うるうる・泣きそう' }
+  };
+}
+
+if (typeof getDefaultMashiroSVG === 'undefined') {
+  window.getDefaultMashiroSVG = function(mood) {
+    const browMap = {
+      normal: 'M36,43 Q41,40 46,43 M54,43 Q59,40 64,43',
+      happy: 'M36,41 Q41,38 46,41 M54,41 Q59,38 64,41',
+      shy: 'M36,44 Q41,42 46,45 M54,45 Q59,42 64,44',
+      love: 'M36,42 Q41,39 46,42 M54,42 Q59,39 64,42',
+      smug: 'M36,42 Q41,45 46,43 M54,43 Q59,45 64,42',
+      flustered: 'M35,45 Q41,41 46,44 M54,44 Q59,41 65,45',
+      sad: 'M35,45 Q41,43 46,41 M54,41 Q59,43 65,45',
+      cry: 'M35,46 Q41,43 46,41 M54,41 Q59,43 65,46'
+    };
+    const mouthMap = {
+      normal: 'M45,62 Q50,67 55,62',
+      happy: 'M43,61 Q50,70 57,61 Z',
+      shy: 'M46,63 Q50,66 54,63',
+      love: 'M44,61 Q50,69 56,61',
+      smug: 'M44,63 Q51,66 57,60',
+      flustered: 'M46,64 Q50,60 54,64 Q50,68 46,64',
+      sad: 'M45,65 Q50,61 55,65',
+      cry: 'M44,66 Q50,60 56,66'
+    };
+    const blush = (mood === 'shy' || mood === 'love' || mood === 'flustered') ? '0.65' : '0.32';
+    return `<svg viewBox="0 0 100 115" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="115" fill="#fff5f9"/><path d="M22,52 C20,25 35,14 50,14 C65,14 80,25 78,52 C80,72 74,88 68,92 L32,92 C26,88 20,72 22,52 Z" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M32,90 Q50,84 68,90 L76,115 L24,115 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/><ellipse cx="50" cy="54" rx="21" ry="22" fill="#ffe9dc"/><path d="M29,48 C30,26 42,20 50,20 C58,20 70,26 71,48 C65,37 60,33 56,43 C52,32 48,32 44,43 C40,33 35,37 29,48 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/><path d="${browMap[mood] || browMap.normal}" stroke="#94a3b8" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="41" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/><ellipse cx="59" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/><ellipse cx="35" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blush}"/><ellipse cx="65" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blush}"/><path d="${mouthMap[mood] || mouthMap.normal}" stroke="#e06386" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
+  };
+}
+
+if (typeof appendLineChat === 'undefined') {
+  window.appendLineChat = function(sender, text) {
+    const log = document.getElementById('mashiroChatLog');
+    if (!log || !text) return;
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const row = document.createElement('div');
+    row.className = `line-msg-row ${sender}`;
+    row.innerHTML = sender === 'user'
+      ? `<span class="line-time">既読<br>${time}</span><div class="line-bubble user">${escapeHtml(text)}</div>`
+      : `<div class="line-bubble mashiro">${escapeHtml(text)}</div><span class="line-time">${time}</span>`;
+    log.appendChild(row);
+    while (log.children.length > 14) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+  };
+}
+
+if (typeof setMashiroMoodAndSpeech === 'undefined') {
+  window.setMashiroMoodAndSpeech = function(mood, speechText, options = {}) {
+    if (options.forceLockMs) moodLockUntil = Date.now() + options.forceLockMs;
+    const validMood = MOOD_META[mood] ? mood : 'normal';
+    currentMood = validMood;
+    const badge = document.getElementById('mashiroMoodLabel');
+    if (badge) badge.textContent = MOOD_META[validMood].label;
+    const avatarEl = document.getElementById('mashiroAvatarDisplay');
+    if (avatarEl) {
+      const customImg = (appData && appData.images) ? (appData.images[validMood] || appData.images.normal) : '';
+      avatarEl.innerHTML = customImg ? `<img src="${customImg}" alt="マシロ">` : getDefaultMashiroSVG(validMood);
+    }
+    if (speechText) {
+      if (!options.skipChat) appendLineChat('mashiro', speechText);
+      else {
+        const firstSpeech = document.getElementById('mashiroSpeech');
+        if (firstSpeech) firstSpeech.textContent = speechText;
+      }
+    }
+  };
+}
+
+if (typeof updateMashiroMoodByMetrics === 'undefined') {
+  window.updateMashiroMoodByMetrics = function(m) {
+    if (!m || Date.now() < moodLockUntil) return;
+    const greeting = '今日も一日お疲れさまっ♡ ボクがしっかり家計を支えるから、なんでも任せてねっ♪';
+    if (m.remainingTotal < 0) setMashiroMoodAndSpeech('cry', `うぅ…だいきくん、今月の残り使えるお金が ${fmtYen(m.remainingTotal)} になってるよぉ…💦`, { skipChat: true });
+    else if (m.rakutenBalance < 3000) setMashiroMoodAndSpeech('flustered', `あわわっ！楽天ペイの残高があと ${fmtYen(m.rakutenBalance)} しかないよっ💦`, { skipChat: true });
+    else if (m.remainingTotal >= 40000) setMashiroMoodAndSpeech('happy', greeting, { skipChat: true });
+    else setMashiroMoodAndSpeech('normal', greeting, { skipChat: true });
+  };
+}
+
+if (typeof petMashiro === 'undefined') {
+  window.petMashiro = function() {
+    const lines = [
+      'ふぇっ…♡ 急に頭なでられたら、顔が真っ赤になっちゃうよぉ…！でも、すごく嬉しい…♡',
+      'んっ…♡ だいきくんの手、あったかくて大好き…もっと撫でてくれてもいいんだよっ？♡',
+      'きゃっ♡ もうっ、不意打ちはずるいよぉ〜…えへへ、だいきくんに撫でられると疲れが全部飛んじゃう♪'
+    ];
+    setMashiroMoodAndSpeech('shy', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
+  };
+}
+
+if (typeof sendLineQuickChat === 'undefined') {
+  window.sendLineQuickChat = function(type) {
+    const m = calcMonthMetrics();
+    if (type === 'pet') { appendLineChat('user', '（マシロの頭をなでなで♡）'); petMashiro(); return; }
+    if (type === 'praise') { appendLineChat('user', 'マシロ、いつも家計管理ありがとう！すごいね♡'); setMashiroMoodAndSpeech('smug', 'ふふんっ、ボクに家計管理を任せておけば、だいきくんのお財布は完璧なんだからっ😏♪', { forceLockMs: 60000 }); return; }
+    if (type === 'waste') { appendLineChat('user', 'マシロ…ちょっと浪費しちゃったかも…💦'); setMashiroMoodAndSpeech('flustered', 'えっ、ええっ！？だ、だいきくん、なにを買っちゃったのっ！？💦 いくら使ったか一緒に確認しよっ！？💦', { forceLockMs: 60000 }); return; }
+    if (type === 'love') { appendLineChat('user', 'マシロ、いつも大好きだよっ♡'); setMashiroMoodAndSpeech('love', 'えへへ…♡ ボクもだいきくんのことが世界で一番大好きだよっ！ずっとずっと一緒だからねっ💖', { forceLockMs: 60000 }); return; }
+    if (type === 'saved') { appendLineChat('user', '今日は無駄遣いせずに節約できたよっ！'); setMashiroMoodAndSpeech('happy', 'わぁっ！さすがだいきくん、キラキラに輝いてるよっ✨ その調子なら今月もバッチリ黒字だねっ😆♪', { forceLockMs: 60000 }); return; }
+    if (type === 'comfort') { appendLineChat('user', 'ちょっと疲れちゃった…慰めて…'); setMashiroMoodAndSpeech('sad', '無理しないでね…だいきくんは毎日十分すぎるくらい頑張ってるよ。ボクがずっとそばで寄り添ってるからね…', { forceLockMs: 60000 }); return; }
+    if (type === 'cry') { appendLineChat('user', 'マシロ、泣かないで？'); setMashiroMoodAndSpeech('cry', 'うぅ…だって、だいきくんが無理してないか心配になっちゃって…ぐすっ、ごめんね、ちゃんと笑顔になるから…🥹', { forceLockMs: 60000 }); return; }
+    if (type === 'status' && m) { appendLineChat('user', '今の残高と予算どうなってる？'); setMashiroMoodAndSpeech(m.remainingTotal >= 0 ? 'happy' : 'flustered', `今の残り使えるお金は ${fmtYen(m.remainingTotal)} で、楽天ペイ実質残高は ${fmtYen(m.rakutenBalance)} だよっ♪`, { forceLockMs: 60000 }); return; }
+    appendLineChat('user', 'マシロ、ちょっとおしゃべりしよ♪');
+    setMashiroMoodAndSpeech('normal', 'うんっ、喜んでっ♡ 今日はどんなことがあったの？ボクに何でも聞かせてねっ♪', { forceLockMs: 45000 });
+  };
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   checkInitialLock();
   initManualForm();
   renderAll();
   const m = calcMonthMetrics();
-  if (m && typeof updateMashiroMoodByMetrics === 'function') {
-    updateMashiroMoodByMetrics(m);
-  }
+  updateMashiroMoodByMetrics(m);
 });
