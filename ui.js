@@ -3,11 +3,6 @@ let currentBreakdownFilter = 'ALL';
 let selectedCalendarDate = null;
 let routinePickerContext = 'home';
 let routinePickerFilter = 'ALL';
-let editingRoutineId = null;
-let showAllRecentTx = false;
-let expandedTxIds = new Set();
-let pinBuffer = '';
-let parsedReceiptDraft = null;
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -649,127 +644,15 @@ function deleteTransaction(id) {
   showToast('🗑️ 支出履歴を削除したよっ');
 }
 
-function copyAiPrompt(type) {
-  const promptText = type === 'card'
-    ? `このクレジットカード利用明細の画像（またはテキスト）を読み取って、1行ごとに以下の形式で出力してください。余計な説明は不要です。\n\n日付(YYYY-MM-DD) | 利用店名 | 金額(数字のみ)\n例：\n2026-12-01 | AMAZON DOWNLOADS | 750`
-    : `このレシート（または注文履歴）の画像から日付・店名・支払方法・各商品の金額とジャンルを読み取り、以下の【レシート記録】フォーマットで出力してください。余計な説明は不要です。\n\n【レシート記録】\n日付: YYYY-MM-DD\n店名: （店名）\n支払: （楽天ペイ / クレジット / 現金 / ペイペイ のいずれか）\n---\n・商品名 | 金額(数字のみ) | 大分類(食費、日用品 / ガソリン / 娯楽等 / 雑費 / サブスク) | 細分類`;
-  navigator.clipboard?.writeText(promptText).then(() => {
-    showToast('📋 AI指示文をコピーしたよっ！別チャットに貼って使ってね♡');
-  }).catch(() => {
-    showToast('📋 コピーできなかったみたい…もう一度押してみてねっ');
-  });
-}
-
-function fillSampleReceipt() {
-  const today = getTodayISO();
-  const sample = `【レシート記録】\n日付: ${today}\n店名: 松源\n支払: 楽天ペイ\n---\n・国産豚こま切れ | 580 | 食費、日用品 | 食材（肉・魚・野菜）\n・たまご10個入り | 248 | 食費、日用品 | 食材（肉・魚・野菜）\n・ボックスティッシュ5箱 | 328 | 食費、日用品 | 日用品・消耗品`;
-  document.getElementById('receiptTextInput').value = sample;
-  previewReceiptText();
-}
-
-function clearReceiptText() {
-  document.getElementById('receiptTextInput').value = '';
-  document.getElementById('receiptPreviewBox').style.display = 'none';
-  parsedReceiptDraft = null;
-}
-
-function parseReceiptBlock(rawText) {
-  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  let date = getTodayISO();
-  let store = 'お買い物';
-  let payment = '楽天ペイ';
-  const items = [];
-
-  lines.forEach(line => {
-    if (/^日付[:：]/.test(line)) {
-      const m = line.match(/(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/);
-      if (m) date = `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
-    } else if (/^店名[:：]/.test(line)) {
-      store = line.replace(/^店名[:：]\s*/, '').trim() || store;
-    } else if (/^支払[:：]/.test(line)) {
-      const p = line.replace(/^支払[:：]\s*/, '').trim();
-      if (p.includes('楽天')) payment = '楽天ペイ';
-      else if (p.includes('クレ') || p.includes('カード')) payment = 'クレジット';
-      else if (p.includes('ペイペイ') || p.includes('PayPay')) payment = 'ペイペイ';
-      else if (p.includes('現金')) payment = '現金';
-      else payment = p;
-    } else if (line.includes('|')) {
-      const parts = line.replace(/^[・\-\*]\s*/, '').split('|').map(s => s.trim());
-      const name = parts[0] || store;
-      const price = parseInt(String(parts[1] || '0').replace(/[^\d\-]/g, ''), 10) || 0;
-      const catRaw = parts[2] || '食費、日用品';
-      const category = MAIN_CATEGORIES.includes(catRaw) ? catRaw : '食費、日用品';
-      const subcat = parts[3] || guessSubcategory(name, store, category);
-      if (price !== 0) items.push({ name, price, category, subcat });
-    }
-  });
-
-  if (items.length === 0) return null;
-  const total = items.reduce((s, it) => s + it.price, 0);
-  return { date, store, payment, items, total };
-}
-
-function previewReceiptText() {
-  const txt = document.getElementById('receiptTextInput').value;
-  const box = document.getElementById('receiptPreviewBox');
-  const parsed = parseReceiptBlock(txt);
-  parsedReceiptDraft = parsed;
-  if (!parsed) {
-    box.style.display = 'none';
-    return;
-  }
-  box.style.display = 'block';
-  box.innerHTML = `
-    <div style="font-weight:800;font-size:13px;color:var(--pink-600);margin-bottom:6px;">
-      ✨ 読込プレビュー：${escapeHtml(parsed.date)} ／ ${escapeHtml(parsed.store)}（${escapeHtml(parsed.payment)}）
-    </div>
-    ${parsed.items.map(it => `
-      <div class="subitem-line">
-        <span>・${escapeHtml(it.name)} <span class="badge">${escapeHtml(it.subcat)}</span></span>
-        <b>${fmtYen(it.price)}</b>
-      </div>
-    `).join('')}
-    <div style="text-align:right;font-weight:800;font-size:15px;color:var(--pink-600);margin-top:6px;">
-      合計：${fmtYen(parsed.total)}（${parsed.items.length}品）
-    </div>
-  `;
-}
-
-function commitReceiptText() {
-  if (!parsedReceiptDraft) previewReceiptText();
-  if (!parsedReceiptDraft) {
-    showToast('⚠️ 読み取れる商品行が見つからないよ〜');
-    return;
-  }
-  const d = parsedReceiptDraft;
-  const targetMonth = d.date.slice(0, 7);
-  if (!appData.months[targetMonth]) ensureMonthExists(targetMonth);
-  appData.currentMonth = targetMonth;
-
-  appData.months[targetMonth].transactions.unshift({
-    id: 'tx_' + Date.now(),
-    date: d.date,
-    store: d.store,
-    amount: d.total,
-    payment: d.payment,
-    category: d.items[0].category,
-    memo: 'レシート一括読込',
-    items: d.items
-  });
-
-  saveData();
-  clearReceiptText();
-  renderAll();
-  setMashiroMoodAndSpeech('happy', `${d.store}のレシート（${d.items.length}品・合計${fmtYen(d.total)}）をバッチリ登録したよっ♡`);
-  switchTab('home');
-  showToast(`💖 ${d.store}（${fmtYen(d.total)}）を登録したよっ！`);
-}
-
 function initManualForm() {
   const dateEl = document.getElementById('manDate');
-  if (dateEl && !dateEl.value) dateEl.value = getTodayISO();
+  if (dateEl && !dateEl.value) {
+    dateEl.value = getTodayISO();
+  }
   const container = document.getElementById('manualItemsContainer');
-  if (container && container.children.length === 0) addManualItemRow();
+  if (container && container.children.length === 0) {
+    addManualItemRow();
+  }
 }
 
 function setStoreChip(name) {
@@ -780,7 +663,8 @@ function setStoreChip(name) {
 function syncSubcatFromStoreInput() {
   const store = document.getElementById('manStore').value;
   if (!store) return;
-  document.querySelectorAll('#manualItemsContainer .man-item-row').forEach(row => {
+  const rows = document.querySelectorAll('#manualItemsContainer .man-item-row');
+  rows.forEach(row => {
     const nameInput = row.querySelector('.man-it-name');
     const catSel = row.querySelector('.man-it-cat');
     const subInput = row.querySelector('.man-it-sub');
@@ -825,7 +709,9 @@ function saveManualTransaction() {
     const price = parseInt(row.querySelector('.man-it-price').value, 10) || 0;
     const category = row.querySelector('.man-it-cat').value;
     const subcat = row.querySelector('.man-it-sub').value.trim() || guessSubcategory(name, store, category);
-    if (price !== 0) items.push({ name, price, category, subcat });
+    if (price !== 0) {
+      items.push({ name, price, category, subcat });
+    }
   });
 
   if (items.length === 0) {
@@ -877,6 +763,7 @@ function openEditTxModal(txId) {
     ? tx.items
     : [{ name: tx.store, price: tx.amount, category: tx.category, subcat: guessSubcategory(tx.store, tx.store, tx.category) }];
   list.forEach(it => addEditTxItemRow(it));
+
   document.getElementById('editTxModal').classList.add('show');
 }
 
@@ -1009,8 +896,11 @@ function updateFixedAmount(id, field, val) {
   const raw = getMonthData();
   const f = raw.fixedCosts.find(x => x.id === id);
   if (!f) return;
-  if (field === 'budget') f.budget = Number(val) || 0;
-  else f.actual = val === '' ? null : (Number(val) || 0);
+  if (field === 'budget') {
+    f.budget = Number(val) || 0;
+  } else {
+    f.actual = val === '' ? null : (Number(val) || 0);
+  }
   saveData();
   renderAll();
 }
@@ -1063,8 +953,9 @@ function addScheduledSub() {
 function toggleScheduledSubPaid(id, checked) {
   const sub = (getMonthData().scheduledSubs || []).find(s => s.id === id);
   if (!sub) return;
-  if (checked && !sub.paid) markScheduledSubPaid(id);
-  else {
+  if (checked && !sub.paid) {
+    markScheduledSubPaid(id);
+  } else {
     sub.paid = checked;
     saveData();
     renderAll();
@@ -1265,82 +1156,6 @@ function openCardReconcileFromHome() {
   switchAnalyticsView('card');
 }
 
-function clearCardReconcile() {
-  document.getElementById('cardReconcileInput').value = '';
-  document.getElementById('cardReconcileResult').innerHTML = '';
-}
-
-function runCardReconciliation() {
-  const raw = document.getElementById('cardReconcileInput')?.value || '';
-  const box = document.getElementById('cardReconcileResult');
-  if (!box) return;
-  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  if (lines.length === 0) {
-    box.innerHTML = '';
-    return;
-  }
-
-  const m = calcMonthMetrics();
-  const cardTxs = m.transactions.filter(t => t.payment === 'クレジット');
-  const usedTxIds = new Set();
-  const rows = [];
-
-  lines.forEach(line => {
-    let date = '';
-    let store = '';
-    let amt = 0;
-    if (line.includes('|')) {
-      const p = line.split('|').map(s => s.trim());
-      date = p[0] || '';
-      store = p[1] || '';
-      amt = parseInt(String(p[2] || '0').replace(/[^\d\-]/g, ''), 10) || 0;
-    } else {
-      const dm = line.match(/(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{1,2}[\/\-]\d{1,2})/);
-      if (dm) date = dm[1];
-      const am = line.match(/([0-9,]{2,})円?\s*$/);
-      if (am) amt = parseInt(am[1].replace(/,/g, ''), 10) || 0;
-      store = line.replace(date, '').replace(am ? am[0] : '', '').trim();
-    }
-    if (amt === 0) return;
-
-    const aliasHit = (appData.cardAliases || []).find(a =>
-      (a.keywords || []).some(kw => store.toUpperCase().includes(kw.toUpperCase()))
-    );
-
-    let matchedTx = cardTxs.find(t => !usedTxIds.has(t.id) && Number(t.amount) === amt);
-    if (!matchedTx && aliasHit) {
-      matchedTx = cardTxs.find(t => !usedTxIds.has(t.id) && t.store.includes(aliasHit.label));
-    }
-    if (matchedTx) usedTxIds.add(matchedTx.id);
-
-    const isCharge = m.rakutenCharge > 0 && amt === m.rakutenCharge;
-    rows.push({ date, store, amt, matchedTx, isCharge, aliasHit });
-  });
-
-  box.innerHTML = rows.map(r => {
-    let badge = '<span class="badge amber">未登録？</span>';
-    let detail = r.aliasHit ? `別名候補：${escapeHtml(r.aliasHit.label)}` : '家計簿に同じ金額のクレカ記録なし';
-    if (r.isCharge) {
-      badge = '<span class="badge mint">✅ 楽天チャージ一致</span>';
-      detail = 'ホーム画面の楽天ペイチャージ額と一致！';
-    } else if (r.matchedTx) {
-      badge = '<span class="badge mint">✅ 照合OK</span>';
-      detail = `家計簿：${escapeHtml(r.matchedTx.date)} ${escapeHtml(r.matchedTx.store)}（${fmtYen(r.matchedTx.amount)}）`;
-    }
-    return `
-      <div class="tx-item" style="padding:8px 10px;">
-        <div class="tx-top">
-          <div>
-            <div style="font-weight:800;font-size:13px;">${escapeHtml(r.date)} ${escapeHtml(r.store)} ${badge}</div>
-            <div style="font-size:11px;color:var(--text-sub);margin-top:2px;">${detail}</div>
-          </div>
-          <b style="color:var(--blue);">${fmtYen(r.amt)}</b>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
 function openAliasModal() {
   renderAliasManageList();
   document.getElementById('aliasModal').classList.add('show');
@@ -1483,7 +1298,9 @@ function drawDailyBarChart(m) {
   });
 
   const sumEl = document.getElementById('noSpendSummary');
-  if (sumEl) sumEl.textContent = `🌸 今月のノーマネーデー（支出0円の日）：${m.noSpendDays}日達成中！`;
+  if (sumEl) {
+    sumEl.textContent = `🌸 今月のノーマネーデー（支出0円の日）：${m.noSpendDays}日達成中！`;
+  }
 }
 
 function renderExpenseCalendar(m) {
@@ -1502,7 +1319,9 @@ function renderExpenseCalendar(m) {
   });
 
   let html = '';
-  for (let i = 0; i < firstDow; i++) html += `<div class="cal-cell empty"></div>`;
+  for (let i = 0; i < firstDow; i++) {
+    html += `<div class="cal-cell empty"></div>`;
+  }
 
   for (let d = 1; d <= m.daysInMonth; d++) {
     const iso = `${m.monthKey}-${String(d).padStart(2, '0')}`;
@@ -1656,98 +1475,6 @@ function renderItemDictionary() {
   `).join('');
 }
 
-function buildSheetRows(kind) {
-  const m = calcMonthMetrics();
-  const sorted = [...m.transactions].sort((a, b) => a.date.localeCompare(b.date));
-  if (kind === 'variable') {
-    const rows = [['日付', '詳細', '金額', '支払方法', 'ジャンル', 'メモ']];
-    sorted.forEach(t => {
-      rows.push([t.date, t.store, t.amount, t.payment, t.category, t.memo || '']);
-    });
-    return rows;
-  }
-  if (kind === 'items') {
-    const rows = [['日付', '店名', '商品名', '金額', '支払方法', '大分類', '細分類']];
-    sorted.forEach(t => {
-      const items = (Array.isArray(t.items) && t.items.length > 0)
-        ? t.items
-        : [{ name: t.store, price: t.amount, category: t.category, subcat: '' }];
-      items.forEach(it => {
-        rows.push([t.date, t.store, it.name, it.price, t.payment, it.category || t.category, it.subcat || '']);
-      });
-    });
-    return rows;
-  }
-  return [
-    ['項目', '金額'],
-    ['通常収入合計', m.regularIncomeTotal],
-    ['賞与（別枠）', m.bonusAmount],
-    ['貯蓄合計', m.savingsTotal],
-    ['確定済支出合計', m.totalExpenseConfirmed],
-    ['見込支出合計', m.totalExpenseProjected],
-    ['残り使えるお金（見込）', m.remainingTotal],
-    ['楽天ペイ実質残高', m.rakutenBalance],
-    ['クレカ請求見込', m.creditProjected]
-  ];
-}
-
-function copySheetTSV(kind) {
-  const rows = buildSheetRows(kind);
-  const tsv = rows.map(r => r.join('\t')).join('\n');
-  navigator.clipboard?.writeText(tsv).then(() => {
-    showToast('📋 スプレッドシート貼り付け用データをコピーしたよっ♡');
-  }).catch(() => {
-    showToast('⚠️ コピーできなかったみたい…もう一度押してねっ');
-  });
-}
-
-function downloadCSV(kind) {
-  const rows = buildSheetRows(kind);
-  const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `mashiro_${appData.currentMonth}_${kind}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast('⬇️ CSVファイルをダウンロードしたよっ♪');
-}
-
-function exportFullBackup() {
-  const json = JSON.stringify(appData, null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `mashiro_backup_${getTodayISO()}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast('💾 全データバックアップを保存したよっ♡');
-}
-
-function importFullBackup(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    try {
-      const parsed = JSON.parse(e.target.result);
-      if (parsed && parsed.months) {
-        appData = parsed;
-        saveData();
-        renderAll();
-        showToast('📂 バックアップから復元したよっ♡');
-      } else {
-        showToast('⚠️ ファイル形式が違うみたい…');
-      }
-    } catch (_) {
-      showToast('⚠️ 読み込みに失敗しちゃった💦');
-    }
-  };
-  reader.readAsText(file);
-}
-
 function renderExportTab() {
   const lbl = document.getElementById('exportMonthLabel');
   if (lbl) lbl.textContent = appData.currentMonth;
@@ -1892,130 +1619,10 @@ function updatePinDots() {
   });
 }
 
-/* ===== マシロ会話＆全8表情エンジン（ui.js内にも内蔵して確実に動作！） ===== */
-if (typeof currentMood === 'undefined') window.currentMood = 'normal';
-if (typeof moodLockUntil === 'undefined') window.moodLockUntil = 0;
-if (typeof MOOD_META === 'undefined') {
-  window.MOOD_META = {
-    normal: { label: 'にこにこ', slotName: '🌸 通常・にこにこ' },
-    happy: { label: 'キラキラ', slotName: '😆 節約達成・キラキラ' },
-    shy: { label: '照れ顔♡', slotName: '😳 照れ・ほめられ' },
-    love: { label: 'らぶらぶ♡', slotName: '💖 ご褒美・らぶらぶ' },
-    smug: { label: 'ドヤ顔♪', slotName: '😏 得意げ・ドヤ顔' },
-    flustered: { label: 'おろおろ💦', slotName: '💦 あわあわ・おろおろ' },
-    sad: { label: 'しょんぼり', slotName: '😥 心配・しょんぼり' },
-    cry: { label: 'うるうる', slotName: '🥹 うるうる・泣きそう' }
-  };
-}
-
-if (typeof getDefaultMashiroSVG === 'undefined') {
-  window.getDefaultMashiroSVG = function(mood) {
-    const browMap = {
-      normal: 'M36,43 Q41,40 46,43 M54,43 Q59,40 64,43',
-      happy: 'M36,41 Q41,38 46,41 M54,41 Q59,38 64,41',
-      shy: 'M36,44 Q41,42 46,45 M54,45 Q59,42 64,44',
-      love: 'M36,42 Q41,39 46,42 M54,42 Q59,39 64,42',
-      smug: 'M36,42 Q41,45 46,43 M54,43 Q59,45 64,42',
-      flustered: 'M35,45 Q41,41 46,44 M54,44 Q59,41 65,45',
-      sad: 'M35,45 Q41,43 46,41 M54,41 Q59,43 65,45',
-      cry: 'M35,46 Q41,43 46,41 M54,41 Q59,43 65,46'
-    };
-    const mouthMap = {
-      normal: 'M45,62 Q50,67 55,62',
-      happy: 'M43,61 Q50,70 57,61 Z',
-      shy: 'M46,63 Q50,66 54,63',
-      love: 'M44,61 Q50,69 56,61',
-      smug: 'M44,63 Q51,66 57,60',
-      flustered: 'M46,64 Q50,60 54,64 Q50,68 46,64',
-      sad: 'M45,65 Q50,61 55,65',
-      cry: 'M44,66 Q50,60 56,66'
-    };
-    const blush = (mood === 'shy' || mood === 'love' || mood === 'flustered') ? '0.65' : '0.32';
-    return `<svg viewBox="0 0 100 115" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="115" fill="#fff5f9"/><path d="M22,52 C20,25 35,14 50,14 C65,14 80,25 78,52 C80,72 74,88 68,92 L32,92 C26,88 20,72 22,52 Z" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M32,90 Q50,84 68,90 L76,115 L24,115 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/><ellipse cx="50" cy="54" rx="21" ry="22" fill="#ffe9dc"/><path d="M29,48 C30,26 42,20 50,20 C58,20 70,26 71,48 C65,37 60,33 56,43 C52,32 48,32 44,43 C40,33 35,37 29,48 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/><path d="${browMap[mood] || browMap.normal}" stroke="#94a3b8" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="41" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/><ellipse cx="59" cy="51" rx="3.4" ry="4.2" fill="#5b8def"/><ellipse cx="35" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blush}"/><ellipse cx="65" cy="57" rx="4" ry="2.2" fill="#ff7eb3" opacity="${blush}"/><path d="${mouthMap[mood] || mouthMap.normal}" stroke="#e06386" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
-  };
-}
-
-if (typeof appendLineChat === 'undefined') {
-  window.appendLineChat = function(sender, text) {
-    const log = document.getElementById('mashiroChatLog');
-    if (!log || !text) return;
-    const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const row = document.createElement('div');
-    row.className = `line-msg-row ${sender}`;
-    row.innerHTML = sender === 'user'
-      ? `<span class="line-time">既読<br>${time}</span><div class="line-bubble user">${escapeHtml(text)}</div>`
-      : `<div class="line-bubble mashiro">${escapeHtml(text)}</div><span class="line-time">${time}</span>`;
-    log.appendChild(row);
-    while (log.children.length > 14) log.removeChild(log.firstChild);
-    log.scrollTop = log.scrollHeight;
-  };
-}
-
-if (typeof setMashiroMoodAndSpeech === 'undefined') {
-  window.setMashiroMoodAndSpeech = function(mood, speechText, options = {}) {
-    if (options.forceLockMs) moodLockUntil = Date.now() + options.forceLockMs;
-    const validMood = MOOD_META[mood] ? mood : 'normal';
-    currentMood = validMood;
-    const badge = document.getElementById('mashiroMoodLabel');
-    if (badge) badge.textContent = MOOD_META[validMood].label;
-    const avatarEl = document.getElementById('mashiroAvatarDisplay');
-    if (avatarEl) {
-      const customImg = (appData && appData.images) ? (appData.images[validMood] || appData.images.normal) : '';
-      avatarEl.innerHTML = customImg ? `<img src="${customImg}" alt="マシロ">` : getDefaultMashiroSVG(validMood);
-    }
-    if (speechText) {
-      if (!options.skipChat) appendLineChat('mashiro', speechText);
-      else {
-        const firstSpeech = document.getElementById('mashiroSpeech');
-        if (firstSpeech) firstSpeech.textContent = speechText;
-      }
-    }
-  };
-}
-
-if (typeof updateMashiroMoodByMetrics === 'undefined') {
-  window.updateMashiroMoodByMetrics = function(m) {
-    if (!m || Date.now() < moodLockUntil) return;
-    const greeting = '今日も一日お疲れさまっ♡ ボクがしっかり家計を支えるから、なんでも任せてねっ♪';
-    if (m.remainingTotal < 0) setMashiroMoodAndSpeech('cry', `うぅ…だいきくん、今月の残り使えるお金が ${fmtYen(m.remainingTotal)} になってるよぉ…💦`, { skipChat: true });
-    else if (m.rakutenBalance < 3000) setMashiroMoodAndSpeech('flustered', `あわわっ！楽天ペイの残高があと ${fmtYen(m.rakutenBalance)} しかないよっ💦`, { skipChat: true });
-    else if (m.remainingTotal >= 40000) setMashiroMoodAndSpeech('happy', greeting, { skipChat: true });
-    else setMashiroMoodAndSpeech('normal', greeting, { skipChat: true });
-  };
-}
-
-if (typeof petMashiro === 'undefined') {
-  window.petMashiro = function() {
-    const lines = [
-      'ふぇっ…♡ 急に頭なでられたら、顔が真っ赤になっちゃうよぉ…！でも、すごく嬉しい…♡',
-      'んっ…♡ だいきくんの手、あったかくて大好き…もっと撫でてくれてもいいんだよっ？♡',
-      'きゃっ♡ もうっ、不意打ちはずるいよぉ〜…えへへ、だいきくんに撫でられると疲れが全部飛んじゃう♪'
-    ];
-    setMashiroMoodAndSpeech('shy', lines[Math.floor(Math.random() * lines.length)], { forceLockMs: 60000 });
-  };
-}
-
-if (typeof sendLineQuickChat === 'undefined') {
-  window.sendLineQuickChat = function(type) {
-    const m = calcMonthMetrics();
-    if (type === 'pet') { appendLineChat('user', '（マシロの頭をなでなで♡）'); petMashiro(); return; }
-    if (type === 'praise') { appendLineChat('user', 'マシロ、いつも家計管理ありがとう！すごいね♡'); setMashiroMoodAndSpeech('smug', 'ふふんっ、ボクに家計管理を任せておけば、だいきくんのお財布は完璧なんだからっ😏♪', { forceLockMs: 60000 }); return; }
-    if (type === 'waste') { appendLineChat('user', 'マシロ…ちょっと浪費しちゃったかも…💦'); setMashiroMoodAndSpeech('flustered', 'えっ、ええっ！？だ、だいきくん、なにを買っちゃったのっ！？💦 いくら使ったか一緒に確認しよっ！？💦', { forceLockMs: 60000 }); return; }
-    if (type === 'love') { appendLineChat('user', 'マシロ、いつも大好きだよっ♡'); setMashiroMoodAndSpeech('love', 'えへへ…♡ ボクもだいきくんのことが世界で一番大好きだよっ！ずっとずっと一緒だからねっ💖', { forceLockMs: 60000 }); return; }
-    if (type === 'saved') { appendLineChat('user', '今日は無駄遣いせずに節約できたよっ！'); setMashiroMoodAndSpeech('happy', 'わぁっ！さすがだいきくん、キラキラに輝いてるよっ✨ その調子なら今月もバッチリ黒字だねっ😆♪', { forceLockMs: 60000 }); return; }
-    if (type === 'comfort') { appendLineChat('user', 'ちょっと疲れちゃった…慰めて…'); setMashiroMoodAndSpeech('sad', '無理しないでね…だいきくんは毎日十分すぎるくらい頑張ってるよ。ボクがずっとそばで寄り添ってるからね…', { forceLockMs: 60000 }); return; }
-    if (type === 'cry') { appendLineChat('user', 'マシロ、泣かないで？'); setMashiroMoodAndSpeech('cry', 'うぅ…だって、だいきくんが無理してないか心配になっちゃって…ぐすっ、ごめんね、ちゃんと笑顔になるから…🥹', { forceLockMs: 60000 }); return; }
-    if (type === 'status' && m) { appendLineChat('user', '今の残高と予算どうなってる？'); setMashiroMoodAndSpeech(m.remainingTotal >= 0 ? 'happy' : 'flustered', `今の残り使えるお金は ${fmtYen(m.remainingTotal)} で、楽天ペイ実質残高は ${fmtYen(m.rakutenBalance)} だよっ♪`, { forceLockMs: 60000 }); return; }
-    appendLineChat('user', 'マシロ、ちょっとおしゃべりしよ♪');
-    setMashiroMoodAndSpeech('normal', 'うんっ、喜んでっ♡ 今日はどんなことがあったの？ボクに何でも聞かせてねっ♪', { forceLockMs: 45000 });
-  };
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   checkInitialLock();
   initManualForm();
   renderAll();
   const m = calcMonthMetrics();
-  updateMashiroMoodByMetrics(m);
+  if (m) updateMashiroMoodByMetrics(m);
 });
