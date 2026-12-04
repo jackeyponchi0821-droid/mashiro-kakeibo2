@@ -41,18 +41,20 @@ function appendLineChatMessage(sender, text) {
 }
 
 function setMashiroMoodAndSpeech(mood, text, options = {}) {
-  const safeMood = MOOD_META[mood] ? mood : 'normal';
+  const safeMood = (typeof MOOD_META !== 'undefined' && MOOD_META[mood]) ? mood : 'normal';
   currentMood = safeMood;
 
   const badge = document.getElementById('mashiroMoodLabel');
-  if (badge) badge.textContent = MOOD_META[safeMood].label;
+  if (badge && typeof MOOD_META !== 'undefined') {
+    badge.textContent = MOOD_META[safeMood].label;
+  }
 
   const avatar = document.getElementById('mashiroAvatarDisplay');
   if (avatar) {
     const imgSrc = appData.images && appData.images[safeMood];
     if (imgSrc) {
       avatar.innerHTML = `<img src="${imgSrc}" alt="マシロ" style="width:100%;height:100%;object-fit:cover;">`;
-    } else {
+    } else if (typeof getDefaultMashiroSVG === 'function') {
       avatar.innerHTML = getDefaultMashiroSVG(safeMood);
     }
   }
@@ -68,7 +70,52 @@ function setMashiroMoodAndSpeech(mood, text, options = {}) {
   }
 }
 
+const EXACT_MOOD_LINES = {
+  normal: [
+    'だいきくん、今日も一日お疲れさまっ♡ ボクはずっと隣で応援してるからねっ♪',
+    'にこにこ笑顔でいけば、今日のやりくりもきっとうまくいくよっ♡'
+  ],
+  happy: [
+    'わぁ〜っ！キラキラ気分でテンション上がるねっ♪ 今日もいいことありそうっ😆✨',
+    'すご〜いっ！うれしい気持ちがいっぱいだよ、だいきくん♡'
+  ],
+  shy: [
+    'も、もうっ…急にそんな目で見られたら照れちゃうよぉ…😳💕',
+    'えへへ、だいきくんにそう言われると顔がぽかぽかしちゃうな…♡'
+  ],
+  love: [
+    'だいきくん、だーいすきっ♡ ボクの一番大切な人なんだからっ💖',
+    'ぎゅ〜ってしたいな…♡ いつでもだいきくんの味方だよっ♪'
+  ],
+  proud: [
+    'ふふんっ♪ どう？ボクにかかればバッチリでしょっ😏✨',
+    'えっへん！今日もだいきくんと一緒にしっかり管理できてるもんねっ♪'
+  ],
+  panic: [
+    'あわわっ💦 ちょっとドキドキしちゃうよぉっ！落ち着いて確認しよっ💦',
+    'ひゃっ💦 びっくりしたぁ…！一緒にゆっくり整理しようねっ'
+  ],
+  worried: [
+    'うーん、ちょっと心配になっちゃうな…😟 無理しすぎないでね、だいきくん。',
+    'だいきくん、疲れてない？少しだけ気をつけながらいこうねっ…'
+  ],
+  cry: [
+    'うぅっ…なんだか泣きそうになっちゃったよぉ…🥺 そばにいてね…？',
+    'うるうる…😢 でもだいきくんと一緒ならきっと大丈夫だよねっ…'
+  ]
+};
+
+function triggerExactMood(mood) {
+  const safeMood = (typeof MOOD_META !== 'undefined' && MOOD_META[mood]) ? mood : 'normal';
+  const label = (typeof MOOD_META !== 'undefined' && MOOD_META[safeMood]) ? MOOD_META[safeMood].label : safeMood;
+  appendLineChatMessage('user', `（${label}のマシロを見せて♡）`);
+  const candidates = EXACT_MOOD_LINES[safeMood] || ['だいきくん、呼んだ？♡'];
+  const line = candidates[Math.floor(Math.random() * candidates.length)];
+  setMashiroMoodAndSpeech(safeMood, line);
+}
+
 function updateMashiroMoodByMetrics(m) {
+  if (!m) return;
   const foodSpent = m.varByCat['食費、日用品'] || 0;
   const foodBudget = m.variableBudgets['食費、日用品'] || 35000;
   const foodRatio = foodBudget > 0 ? foodSpent / foodBudget : 0;
@@ -146,3 +193,6 @@ function petMashiro(fromChat = false) {
   const pick = lines[Math.floor(Math.random() * lines.length)];
   setMashiroMoodAndSpeech(pick.mood, pick.text);
 }
+```[span_1](start_span)[span_1](end_span)
+
+まずはここまで反映できたら教えてねっ。次（2つ目）に進むよ〜♡
