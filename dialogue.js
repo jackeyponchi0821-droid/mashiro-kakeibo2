@@ -2,7 +2,7 @@ let mashiroChatHistory = [];
 let lastMashiroSpokenText = '';
 let isMashiroAiRequesting = false;
 
-const MASHIRO_DIALOGUE_VERSION = 'v2.2-404fix';
+const MASHIRO_DIALOGUE_VERSION = 'v2.3-fix';
 const MASHIRO_API_KEY_STORAGE = 'mashiro_gemini_api_key';
 
 function getMashiroApiKey() {
@@ -171,7 +171,7 @@ function getActiveCostumeCustomPool() {
 }
 
 // =========================================================
-// 🤖 Gemini API 連携エンジン（AQ. / AIza 両対応・自動フォールバック付き）
+// 🤖 Gemini API 連携エンジン（無料枠エンドポイント優先）
 // =========================================================
 
 function buildMashiroRealtimeContext() {
@@ -242,23 +242,14 @@ ${contextText}
   };
 
   const encKey = encodeURIComponent(apiKey);
-  const isVertexExpressKey = apiKey.startsWith('AQ.');
-  const candidateTargets = isVertexExpressKey
-    ? [
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encKey}`,
-        `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encKey}`,
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash:generateContent?key=${encKey}`,
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encKey}`,
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encKey}`
-      ]
-    : [
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encKey}`,
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encKey}`,
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encKey}`,
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encKey}`
-      ];
+  const candidateTargets = [
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encKey}`,
+    `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encKey}`
+  ];
 
-  let lastErrorMsg = 'API_ERROR_404';
+  let lastErrorMsg = 'API_ERROR';
 
   for (const url of candidateTargets) {
     try {
@@ -275,10 +266,7 @@ ${contextText}
           detail = errJson?.error?.message ? `:${errJson.error.message}` : '';
         } catch (e) {}
         lastErrorMsg = `API_ERROR_${res.status}${detail}`;
-        if (res.status === 404 || res.status === 400) {
-          continue;
-        }
-        throw new Error(lastErrorMsg);
+        continue;
       }
 
       const data = await res.json();
@@ -300,11 +288,8 @@ ${contextText}
         text: rawText.replace(/```json|```/gi, '').trim()
       };
     } catch (err) {
-      if (String(err.message || '').startsWith('API_ERROR_404') || String(err.message || '').startsWith('API_ERROR_400')) {
-        lastErrorMsg = err.message;
-        continue;
-      }
-      throw err;
+      lastErrorMsg = String(err.message || err);
+      continue;
     }
   }
 
