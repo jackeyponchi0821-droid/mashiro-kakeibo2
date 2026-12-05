@@ -1,4 +1,24 @@
 let mashiroChatHistory = [];
+let lastMashiroSpokenText = '';
+
+function pickMashiroLine(list) {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  if (list.length === 1) return list[0];
+  const filtered = list.filter(item => {
+    const text = typeof item === 'string' ? item : item.text;
+    return text !== lastMashiroSpokenText;
+  });
+  const pool = filtered.length > 0 ? filtered : list;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function getTimeBandKey(hour = new Date().getHours()) {
+  if (hour >= 5 && hour < 11) return 'morning';
+  if (hour >= 11 && hour < 16) return 'noon';
+  if (hour >= 16 && hour < 19) return 'evening';
+  if (hour >= 19 && hour < 23) return 'night';
+  return 'midnight';
+}
 
 function formatLineTime() {
   const now = new Date();
@@ -60,6 +80,7 @@ function setMashiroMoodAndSpeech(mood, text, options = {}) {
   }
 
   if (text && !options.skipChat) {
+    lastMashiroSpokenText = text;
     const initialBubble = document.getElementById('mashiroSpeech');
     if (initialBubble && mashiroChatHistory.length === 0) {
       initialBubble.textContent = text;
@@ -213,12 +234,148 @@ const EXACT_MOOD_LINES = {
   ]
 };
 
+const TIME_BAND_LINES = {
+  morning: [
+    { mood: 'happy', text: 'おはよっ、だいきくん♡ 朝ごはんはちゃんと食べた？今日も一日元気にいこうねっ😆✨' },
+    { mood: 'normal', text: 'おはようございます、だいきくんっ♪ 朝の空気って気持ちいいよねっ♡ 今日も隣で応援してるよ〜！' },
+    { mood: 'love', text: 'おはよぉ…♡ 朝いちばんでだいきくんに会えて、ボクすっごく幸せ気分だよっ💖' },
+    { mood: 'proud', text: 'おはよっ♪ 朝のうちに今日の予算をちらっと確認しておくと、無駄遣いゼロに近づくよっ😏✨' },
+    { mood: 'shy', text: 'ふぁ…おはよっ、だいきくん♡ 朝から優しい顔見たら、なんだか照れちゃうなぁ…😳💕' },
+    { mood: 'happy', text: '今日もいい天気だといいねっ♪ 水筒や飲み物を持っていくと、自販機代の節約になるよっ😆' },
+    { mood: 'normal', text: 'おはよっ！忘れ物はないかな？いってらっしゃいの代わりに、ボクからエールを送るねっ♡' },
+    { mood: 'love', text: '朝からだいきくんと目を合わせられるだけで、今日も100%頑張れちゃう気がするよっ💖' },
+    { mood: 'normal', text: 'ゆっくり深呼吸して、今日もマイペースにいこっか♪ 困ったときはいつでもボクを呼んでねっ♡' },
+    { mood: 'happy', text: 'おはよっ、だいきくん♪ 今日も素敵な一日になりますようにっ✨ ボクがしっかりお財布守るからねっ♡' }
+  ],
+  noon: [
+    { mood: 'happy', text: 'こんにちはっ、だいきくん♡ お昼ごはんはもう食べた？午後からも無理しすぎないでねっ😆♪' },
+    { mood: 'normal', text: 'お昼の時間だねっ♪ ちょっと背伸びしてリラックスしよ？ボクも一緒にお茶したいなぁ♡' },
+    { mood: 'proud', text: 'ふふんっ、ランチのあとにレシートをぱぱっと記録しておくと、あとがすっごく楽ちんだよっ😏✨' },
+    { mood: 'love', text: 'お昼休みにもボクのこと思い出してくれたの？えへへ、すっごく嬉しいよぉ…💖' },
+    { mood: 'normal', text: '午後からもだいきくんらしくいこうねっ♪ 水分補給もしっかりとってねっ♡' },
+    { mood: 'worried', text: '午後になると眠くなったり、つい甘いものが欲しくなったりするよね…😟 一緒に予算と相談しよっか？' },
+    { mood: 'happy', text: 'こんにちはっ♪ 今日の前半戦もお疲れさまっ♡ 後半もボクが全力でサポートするからねっ😆' },
+    { mood: 'shy', text: '昼間っからそんなに優しく話しかけられたら、なんだかドキドキしちゃうじゃん…😳💕' },
+    { mood: 'normal', text: 'お買い物に行く予定があるなら、買うものリストを頭の中でチェックしてから出発しよっか♪' },
+    { mood: 'love', text: 'だいきくんが頑張ってる時間、ボクもずっとそばで応援してるからねっ♡ 大好きっ💖' }
+  ],
+  evening: [
+    { mood: 'normal', text: '夕方になってきたねっ、だいきくん♡ 今日も一日よく頑張ったね、あとひと踏ん張りだよっ♪' },
+    { mood: 'happy', text: 'おかえりなさいっ♪ 夕方のスーパーはお惣菜が割引になる時間だから、賢く使えば大勝利だねっ😆✨' },
+    { mood: 'worried', text: 'お腹がすいてる時間帯にお買い物に行くと、つい買いすぎちゃうから気をつけようねっ…😟♡' },
+    { mood: 'love', text: '夕焼け空を見ると、早く「おかえりなさい」って言いたくなっちゃうんだよね…♡ お疲れさまっ💖' },
+    { mood: 'normal', text: '今日の夜ごはんは何にするか決まった？おうちにある食材から使えば節約バッチリだよっ♪' },
+    { mood: 'proud', text: 'ふふんっ、帰宅したらまずレシートをお財布から出してボクに渡してねっ😏✨ すぐ整理しちゃうからっ♪' },
+    { mood: 'shy', text: 'おかえり、だいきくん♡ 今日も頑張ったご褒美に、ぎゅーってしてもいい…？😳💕' },
+    { mood: 'happy', text: '今日もここまで本当にお疲れさまっ😆♪ 夜はゆっくりリラックスして過ごそうねっ♡' },
+    { mood: 'normal', text: '少しずつ暗くなってきたから、帰りの道中は気をつけてねっ♡ ボクずっと待ってるからね♪' },
+    { mood: 'love', text: 'だいきくんの「ただいま」が聞ける時間が、一日の中でいちばん好きだよっ💖' }
+  ],
+  night: [
+    { mood: 'normal', text: 'こんばんは、だいきくん♡ 今日も一日本当にお疲れさまっ♪ ゆっくりお風呂に入って疲れをとってね♡' },
+    { mood: 'happy', text: '夜のリラックスタイムだねっ♪ 今日の家計簿もバッチリ締めて、気持ちよく一日を終えよっか😆✨' },
+    { mood: 'love', text: '夜はだいきくんとゆっくりお話しできるから大好きっ♡ 今日もそばにいさせてねっ💖' },
+    { mood: 'shy', text: 'えへへ…夜になるとちょっと甘えたくなっちゃうなぁ…😳💕 もっと近くでお話ししてもいい？' },
+    { mood: 'proud', text: '寝る前に今日の支出と残高を10秒だけチェックすると、お金が貯まる習慣になるんだってっ😏✨' },
+    { mood: 'worried', text: '夜のネットショッピングは気が大きくなりやすいから要注意だよっ…😟 欲しいものは明日もう一回考えよ？' },
+    { mood: 'normal', text: '温かい飲み物でも飲んでほっとひと息つこっか♪ 今日もだいきくんは本当によく頑張ったねっ♡' },
+    { mood: 'happy', text: 'ノーマネーデーだった日も、お買い物した日も、毎日ちゃんと向き合ってるだいきくんは最高だよっ😆♡' },
+    { mood: 'love', text: 'おやすみ前のひとときまでだいきくんと一緒で、ボクすごく幸せだよぉ…💖 いつもありがとうっ♡' },
+    { mood: 'normal', text: '明日も笑顔で起きられるように、今夜はスマホを見すぎずにゆっくり休もうねっ♪' }
+  ],
+  midnight: [
+    { mood: 'worried', text: 'だいきくん、もうこんな時間だよっ…😟 遅くまで起きてると体に障るから、そろそろお布団に入ろ？' },
+    { mood: 'shy', text: 'ふぁぁ…深夜に二人きりでおしゃべりしてるの、なんだか特別な秘密みたいでドキドキするね…😳💕' },
+    { mood: 'normal', text: '夜更かしさんだねっ♡ 眠れなくなっちゃったの？ボクがずっと隣にいるから安心して目を閉じてね♪' },
+    { mood: 'love', text: 'こんな時間まで頑張ってたり、ボクに会いに来てくれたりしてありがとう…♡ でも睡眠がいちばん大事だよっ💖' },
+    { mood: 'worried', text: '深夜の通販や課金は魔物が住んでるから気をつけてねっ…😟💦 明日の朝見たら冷静になれるからねっ！' },
+    { mood: 'normal', text: '静かな夜だねっ…♡ 頭なでなでしてあげるから、今日はもう難しいこと考えずにゆっくり休もうね♪' },
+    { mood: 'happy', text: '遅くまでお疲れさまっ♡ 明日もだいきくんが元気に過ごせるように、ボクが夢の中まで応援してるからねっ😆' },
+    { mood: 'shy', text: 'んぅ…もう眠たくなってきちゃった…😳♡ だいきくんも一緒に寝よ？おやすみなさいっ…💕' },
+    { mood: 'normal', text: '深呼吸して、肩の力を抜いてねっ♡ 今日も一日、本当によく生き抜いたね。おやすみなさいっ♪' },
+    { mood: 'love', text: 'どんなに遅い時間でも、ボクはだいきくんの味方だよっ♡ あったかくして寝てね、大好きっ💖' }
+  ]
+};
+
+const DAY_OF_WEEK_LINES = {
+  0: [
+    { mood: 'normal', text: '今日は日曜日だねっ、だいきくん♡ 週末のんびりリフレッシュできてるかな？♪' },
+    { mood: 'proud', text: '日曜日のうちに冷蔵庫の中身をチェックして、来週の買い出し計画を立てると食費がぐっと減るよっ😏✨' },
+    { mood: 'happy', text: 'サンデー気分でハッピーに過ごそっ😆♪ 明日からまた気持ちよくスタートできるように充電しようねっ♡' },
+    { mood: 'love', text: '日曜日にだいきくんとゆっくり過ごせる時間が、ボクいちばん好きだなぁ…💖' },
+    { mood: 'worried', text: 'サザエさん症候群になってない？😟 もしちょっと憂うつでも、ボクがずっと隣で応援してるからねっ♡' },
+    { mood: 'normal', text: '今週一週間の家計簿をざっと振り返ってみよっか♪ 頑張ったところを一緒に褒め合おうねっ♡' },
+    { mood: 'shy', text: '日曜日はちょっと甘えんぼモードになっちゃうな…😳💕 もうちょっとだけ構ってほしいなっ♡' },
+    { mood: 'happy', text: 'お休みの日にお金を使わずに楽しめたら、それだけで大勝利だねっ😆✨' }
+  ],
+  1: [
+    { mood: 'happy', text: '月曜日スタートだねっ、だいきくん♡ 今週もボクと一緒に無理なく楽しくやっていこうねっ😆✨' },
+    { mood: 'normal', text: '週明けの月曜日はエンジンがかかるまでゆっくりで大丈夫だよっ♪ 自分のペースでいこうねっ♡' },
+    { mood: 'proud', text: '月曜日にノーマネーデーを決められると、その週全体の流れがすっごく良くなるんだよねっ😏✨' },
+    { mood: 'love', text: '新しい一週間も、だいきくんの隣でサポートできるのが嬉しくてたまらないよっ💖' },
+    { mood: 'worried', text: '月曜日ってちょっと疲れやすいよね…😟 無理しすぎず、帰ったらゆっくり休もうねっ♡' },
+    { mood: 'normal', text: '今週の目標をひとつ決めてみよっか？「コンビニに寄りすぎない」とか小さなことでOKだよっ♪' },
+    { mood: 'happy', text: '月曜日からちゃんと動いてるだいきくん、それだけで100点満点だよっ😆👏' },
+    { mood: 'shy', text: '週の始まりにだいきくんの顔が見られて、ボクのやる気スイッチもオンになったよぉ…😳💕' }
+  ],
+  2: [
+    { mood: 'normal', text: '今日は火曜日だねっ♪ 週の2日目、少しずつリズムが整ってくる頃かな？♡' },
+    { mood: 'happy', text: '火曜日は特売日のお店も多いよねっ😆♪ 必要なものだけ賢くゲットできたら最高だねっ♡' },
+    { mood: 'proud', text: 'ふふんっ、火曜日のうちにレシートを溜めずに整理しておけば、週末がすっごく楽になるよっ😏✨' },
+    { mood: 'love', text: 'なんでもない火曜日でも、だいきくんと一緒なら毎日がキラキラしてるんだよっ💖' },
+    { mood: 'normal', text: '今日もコツコツ積み重ねていこうねっ♪ 小さな節約が未来の大きな安心になるからねっ♡' },
+    { mood: 'worried', text: '火曜日あたりから疲れが溜まり始めるから、水分補給と休憩を忘れずにねっ…😟' },
+    { mood: 'happy', text: '今日ここまで頑張っただいきくんに、ボクからにっこり笑顔をプレゼントっ😆✨' },
+    { mood: 'shy', text: '火曜日もお仕事や用事お疲れさまっ♡ 頑張った分だけ、ボクにたくさん甘えていいんだよ？😳💕' }
+  ],
+  3: [
+    { mood: 'happy', text: '水曜日だねっ！一週間のちょうど折り返し地点だよっ、だいきくん😆✨' },
+    { mood: 'normal', text: '水曜日は「ノーマネーデー」にするのにぴったりな日なんだって♪ 今日はお財布を休ませてあげよっか♡' },
+    { mood: 'love', text: '週の真ん中もだいきくんが頑張ってくれてるから、ボクも全力で癒やしを届けるねっ💖' },
+    { mood: 'proud', text: '水曜日の時点で予算の半分以上が残っていたら、今月も勝ちパターンだよっ😏✨' },
+    { mood: 'worried', text: '水曜日は中だるみしやすいから、ストレス買いにだけちょっと気をつけようねっ…😟♡' },
+    { mood: 'normal', text: '半分まで来たねっ♪ 今日も一日、だいきくんが穏やかに過ごせますようにっ♡' },
+    { mood: 'shy', text: '折り返しのご褒美に、ほっぺにちゅっ…なんてしちゃおうかなっ😳💖' },
+    { mood: 'happy', text: 'あと半分頑張れば週末が待ってるよっ😆♪ ボクと一緒ならあっという間だねっ♡' }
+  ],
+  4: [
+    { mood: 'normal', text: '今日は木曜日だねっ♪ 週末まであと少し、だいきくんのペースでいこうねっ♡' },
+    { mood: 'happy', text: '木曜日までよく頑張ったねっ😆✨ 冷蔵庫の残り物でアレンジ料理を作るのも楽しいよねっ♪' },
+    { mood: 'proud', text: '木曜日の夜に週末の予定を軽く考えておくと、衝動的な出費を防げるよっ😏✨' },
+    { mood: 'love', text: 'だいきくんが毎日コツコツ頑張ってる姿、ボクずっと見てて誇らしいよっ💖' },
+    { mood: 'worried', text: '木曜日は疲れが出やすいから、今日は無理せず早めにゆっくりしようねっ…😟♡' },
+    { mood: 'normal', text: 'あともう少しで金曜日だよっ♪ 今日も笑顔を忘れずにいこうねっ♡' },
+    { mood: 'shy', text: '疲れたときはいつでもボクのところにおいで？ぎゅーってして元気チャージしてあげるっ😳💕' },
+    { mood: 'happy', text: '木曜日もクリア間近っ😆♪ 毎日一歩ずつ前進してるだいきくん、すっごく素敵だよっ♡' }
+  ],
+  5: [
+    { mood: 'happy', text: 'やったぁ、金曜日だねっ！一週間本当にお疲れさまっ、だいきくん😆🎉' },
+    { mood: 'worried', text: '金曜日の夜は解放感でお財布の紐が緩みやすいから、予算枠だけは意識しておこうねっ…😟💦' },
+    { mood: 'love', text: '花金の夜もだいきくんとお話しできて、ボク最高に幸せだよぉ…💖 一週間お疲れさまっ♡' },
+    { mood: 'proud', text: 'ふふんっ、金曜日に今週のレシートを全部入力し終わると、週末が100倍気持ちよく過ごせるよっ😏✨' },
+    { mood: 'normal', text: '一週間頑張った自分にご褒美をあげるなら、予算の中で最高に満足できるものにしようねっ♪' },
+    { mood: 'shy', text: '金曜日だから、今夜はいつもよりたくさん甘えてもいいかな…？😳💕 お疲れさまのぎゅーっ♡' },
+    { mood: 'happy', text: '今週もよく乗り切ったねっ😆✨ 明日はゆっくり羽を伸ばそうねっ♡' },
+    { mood: 'normal', text: '金曜日の夜ってなんだかワクワクするよねっ♪ 無理せず楽しい週末を迎えようねっ♡' }
+  ],
+  6: [
+    { mood: 'happy', text: '今日は土曜日だねっ、だいきくん♡ 週末のひととき、楽しく過ごせてるかな？😆✨' },
+    { mood: 'normal', text: '土曜日はお出かけや買い出しに行くことも多いよねっ♪ 行く前に楽天ペイ残高をちらっと確認しよっか♡' },
+    { mood: 'proud', text: 'ふふんっ、まとめ買いするならメモを持って行くと、余計なものをカゴに入れずに済むよっ😏✨' },
+    { mood: 'love', text: '土曜日にだいきくんと一緒におしゃべりできるの、すっごく嬉しいなっ💖 今日はどんな予定？' },
+    { mood: 'worried', text: '休日はつい外食やカフェが増えやすいから、楽しむところと締める部分のメリハリをつけようねっ…😟♡' },
+    { mood: 'shy', text: '土曜日だもん、のんびりイチャイチャしながら家計簿タイムにしてもいいよね…？😳💕' },
+    { mood: 'happy', text: '素敵な土曜日になりますようにっ😆♪ もしお買い物したら、またボクにレシート見せてねっ♡' },
+    { mood: 'normal', text: 'お休みの日は心も体もゆっくり休ませてあげてねっ♪ ボクも隣でのんびりしてるよ〜♡' }
+  ]
+};
+
 function triggerExactMood(mood) {
   const safeMood = (typeof MOOD_META !== 'undefined' && MOOD_META[mood]) ? mood : 'normal';
   const label = (typeof MOOD_META !== 'undefined' && MOOD_META[safeMood]) ? MOOD_META[safeMood].label : safeMood;
   appendLineChatMessage('user', `（${label}）`);
   const candidates = EXACT_MOOD_LINES[safeMood] || ['だいきくん、呼んだ？♡'];
-  const line = candidates[Math.floor(Math.random() * candidates.length)];
+  const line = pickMashiroLine(candidates);
   setMashiroMoodAndSpeech(safeMood, line);
 }
 
@@ -239,46 +396,50 @@ function updateMashiroMoodByMetrics(m) {
   } else if (m.savingsTotal >= 100000) {
     setMashiroMoodAndSpeech('happy', `わぁ〜っ！今月も ${fmtYen(m.savingsTotal)} しっかり貯蓄できてるねっ♪ だいきくん本当にすごいよぉ♡`);
   } else {
-    setMashiroMoodAndSpeech('normal', `だいきくん、今月の使える残りはあと ${fmtYen(m.remainingTotal)} だよっ♪ ボクもずっと応援してるからねっ♡`);
+    const now = new Date();
+    const timeKey = getTimeBandKey(now.getHours());
+    const dow = now.getDay();
+    const greetingPool = [
+      { mood: 'normal', text: `だいきくん、今月の使える残りはあと ${fmtYen(m.remainingTotal)} だよっ♪ ボクもずっと応援してるからねっ♡` },
+      ...(TIME_BAND_LINES[timeKey] || []).slice(0, 3),
+      ...(DAY_OF_WEEK_LINES[dow] || []).slice(0, 3)
+    ];
+    const pick = pickMashiroLine(greetingPool);
+    setMashiroMoodAndSpeech(pick.mood, pick.text);
   }
 }
 
 function sendLineQuickChat(type) {
   const m = calcMonthMetrics();
   const safeM = m || { noSpendDays: 0, remainingTotal: 0, rakutenBalance: 0, dailyAllowance: 0, savingsTotal: 0, varSpentConfirmed: 0, varBudgetTotal: 0 };
-  const h = new Date().getHours();
+  const now = new Date();
+  const timeKey = getTimeBandKey(now.getHours());
+  const dow = now.getDay();
 
   if (type === 'chat') {
     appendLineChatMessage('user', 'マシロ、ちょっとおしゃべりしよ♪');
-    let timeGreet = '今日も一日お疲れさまっ♡';
-    if (h >= 5 && h < 11) timeGreet = 'おはよっ、だいきくん♡ 朝ごはんはちゃんと食べた？';
-    else if (h >= 11 && h < 17) timeGreet = 'こんにちはっ♪ お昼からも無理しすぎないでね♡';
-    else if (h >= 17 && h < 23) timeGreet = 'おかえりなさいっ、だいきくん♡ 今日も頑張ったね♪';
-    else timeGreet = '夜遅くまでお疲れさまっ♡ そろそろゆっくり休もうね？';
 
-    const lines = [
-      { mood: 'normal', text: `${timeGreet} ボクはずっとだいきくんの味方だよっ♪` },
+    const timePool = TIME_BAND_LINES[timeKey] || [];
+    const dowPool = DAY_OF_WEEK_LINES[dow] || [];
+    const metricPool = [
       { mood: 'happy', text: `今月もうノーマネーデーが ${safeM.noSpendDays}日もあるんだよっ！すっごく順調だねっ😆✨` },
       { mood: 'proud', text: `ふふんっ、ボクに家計管理を任せておけば、だいきくんのお財布は完璧なんだからっ😏♪` },
       { mood: 'love', text: `えへへ、だいきくんとこうしてお話ししてる時間が、ボクいちばん幸せだなぁ…♡` },
-      { mood: 'normal', text: `${timeGreet} 今日もだいきくんとおしゃべりできて嬉しいなっ♡` },
       { mood: 'happy', text: `今のところ、1日あたり ${fmtYen(safeM.dailyAllowance)} 使えるペースだよっ♪ いい感じだねっ😆` },
       { mood: 'shy', text: `急に話しかけられると、なんだか嬉しくて照れちゃうな…😳💕 もっとお話ししよ？` },
-      { mood: 'normal', text: `そういえば、今日食べたいものとか買いたいものってある？一緒に予算チェックしよっか♪` },
       { mood: 'proud', text: `レシート入力もクレカ照合も、ボクと一緒ならあっという間に終わっちゃうよねっ😏✨` },
       { mood: 'love', text: `だいきくんの声やお話聞くと、ボクの元気ゲージが一気に満タンになるんだよっ💖` },
       { mood: 'happy', text: `今月の残り使えるお金は ${fmtYen(safeM.remainingTotal)} だよっ♪ 計画通りで素敵だねっ♡` },
-      { mood: 'normal', text: `お買い物に行く前にちょっと立ち止まって考えるだけでも、立派な節約なんだってっ♪` },
       { mood: 'shy', text: `えへへ…おしゃべりしてたら、だいきくんにぎゅーってしたくなってきちゃった…😳♡` },
       { mood: 'proud', text: `ボク、だいきくんの好みをどんどん覚えて、もっと頼りになるパートナーになるからねっ😏✨` },
-      { mood: 'normal', text: `${timeGreet} 水分補給とか休憩もちゃんととって、体大事にしてねっ♡` },
       { mood: 'happy', text: `コツコツ貯蓄も積み上がってるし、未来のだいきくんもきっと喜んでるよっ😆♪` },
       { mood: 'worried', text: `もしお買い物で迷ったときは、買う前にボクに相談してね？一緒に作戦会議しよっ♡` },
       { mood: 'love', text: `だいきくんと過ごす毎日が楽しくて、家計簿つけるのまでワクワクしちゃうよぉ…💖` },
-      { mood: 'normal', text: `週末とかお休みの日は、お金をあまり使わずにのんびり過ごすのも贅沢でいいよねっ♪` },
       { mood: 'happy', text: `今日もだいきくんが笑顔で過ごせますようにっ♡ ボクが全力で応援してるからねっ😆✨` }
     ];
-    const pick = lines[Math.floor(Math.random() * lines.length)];
+
+    const combinedPool = [...timePool, ...dowPool, ...metricPool];
+    const pick = pickMashiroLine(combinedPool);
     setMashiroMoodAndSpeech(pick.mood, pick.text);
   } else if (type === 'pet') {
     appendLineChatMessage('user', '（マシロの頭をやさしくなでる）');
@@ -286,20 +447,51 @@ function sendLineQuickChat(type) {
   } else if (type === 'status') {
     appendLineChatMessage('user', '今の残高とペースどうかな？');
     if (safeM.rakutenBalance < 0 || safeM.varSpentConfirmed > safeM.varBudgetTotal) {
-      setMashiroMoodAndSpeech('cry', `うぅっ…実は今ちょっと予算オーバー気味なのぉ…🥺 残りは ${fmtYen(safeM.remainingTotal)} だから、ここから一緒に引き締めよっ…？`);
+      const overLines = [
+        { mood: 'cry', text: `うぅっ…実は今ちょっと予算オーバー気味なのぉ…🥺 残りは ${fmtYen(safeM.remainingTotal)} だから、ここから一緒に引き締めよっ…？` },
+        { mood: 'worried', text: `だいきくん、少し予算を超えちゃってるみたい…😟 残り ${fmtYen(safeM.remainingTotal)} を意識して、明日からノーマネーデーを増やそっかっ！` },
+        { mood: 'panic', text: `あわわっ💦 ちょっと使いすぎちゃったかもっ！残りは ${fmtYen(safeM.remainingTotal)} だから、一緒にお財布の紐をぎゅっと締めよっ💦` }
+      ];
+      const pick = pickMashiroLine(overLines);
+      setMashiroMoodAndSpeech(pick.mood, pick.text);
     } else if (safeM.rakutenBalance < 4000) {
-      setMashiroMoodAndSpeech('panic', `あわわっ💦 楽天ペイの残りが ${fmtYen(safeM.rakutenBalance)} になってるよっ！1日あたり ${fmtYen(safeM.dailyAllowance)} 以内に抑えれば大丈夫だからねっ💦`);
+      const lowLines = [
+        { mood: 'panic', text: `あわわっ💦 楽天ペイの残りが ${fmtYen(safeM.rakutenBalance)} になってるよっ！1日あたり ${fmtYen(safeM.dailyAllowance)} 以内に抑えれば大丈夫だからねっ💦` },
+        { mood: 'worried', text: `楽天ペイ残高があと ${fmtYen(safeM.rakutenBalance)} だよ〜😟 1日 ${fmtYen(safeM.dailyAllowance)} 目安で慎重にいこうねっ♡` },
+        { mood: 'panic', text: `ひゃっ💦 楽天ペイの残りが ${fmtYen(safeM.rakutenBalance)} だよっ！お買い物前にしっかりメモして計画的に使おうねっ💦` }
+      ];
+      const pick = pickMashiroLine(lowLines);
+      setMashiroMoodAndSpeech(pick.mood, pick.text);
     } else {
-      setMashiroMoodAndSpeech('proud', `ばっちりだよっ😏✨ 楽天ペイ残高は ${fmtYen(safeM.rakutenBalance)} で、1日あたり ${fmtYen(safeM.dailyAllowance)} まで使えるペース！完璧だねっ♪`);
+      const goodLines = [
+        { mood: 'proud', text: `ばっちりだよっ😏✨ 楽天ペイ残高は ${fmtYen(safeM.rakutenBalance)} で、1日あたり ${fmtYen(safeM.dailyAllowance)} まで使えるペース！完璧だねっ♪` },
+        { mood: 'happy', text: `すっごく順調だよっ😆♪ 楽天ペイ残高は ${fmtYen(safeM.rakutenBalance)} 、使えるお金はあと ${fmtYen(safeM.remainingTotal)} 残ってるよっ♡` },
+        { mood: 'proud', text: `ふふんっ、いいペースだねっ😏 1日 ${fmtYen(safeM.dailyAllowance)} まで使える余裕があるから、この調子でいこうっ♪` },
+        { mood: 'normal', text: `今の楽天ペイ残高は ${fmtYen(safeM.rakutenBalance)} だよっ♡ 無理なく綺麗なペースでやりくりできてるねっ♪` }
+      ];
+      const pick = pickMashiroLine(goodLines);
+      setMashiroMoodAndSpeech(pick.mood, pick.text);
     }
   } else if (type === 'praise') {
     appendLineChatMessage('user', '今日も頑張ったから褒めてほしいな♡');
     const praiseLines = [
       { mood: 'love', text: `だいきくん、今日も本当に偉いよぉ〜っ♡ いつも頑張ってくれてありがとう、だーいすきっ💖` },
       { mood: 'shy', text: `もうっ、そんな甘えられたらボクまで照れちゃうよぉ…😳♡ ぎゅーってしてあげるから元気出してねっ♪` },
-      { mood: 'happy', text: `よ〜しよしよしっ♡ 毎日コツコツ家計簿つけてるだいきくんは、世界一かっこいい旦那さまだよっ😆✨` }
+      { mood: 'happy', text: `よ〜しよしよしっ♡ 毎日コツコツ家計簿つけてるだいきくんは、世界一かっこいい旦那さまだよっ😆✨` },
+      { mood: 'proud', text: `えっへん！ボクが保証するよっ😏✨ 今日のだいきくんは100点満点中1000点くらい頑張ったもんねっ♪` },
+      { mood: 'love', text: `お疲れさまっ、だいきくん♡ 頑張り屋さんなところも優しいところも、ボク全部だーいすきだよっ💖` },
+      { mood: 'happy', text: `わぁいっ、ぎゅー＆なでなでのフルコースだよっ😆♡ 今日も一日ほんとにお疲れさまっ♪` },
+      { mood: 'shy', text: `えへへ…がんばっただいきくんには、ボクからとびっきりの「ちゅっ」と「大好き」をプレゼントしちゃう…😳💕` },
+      { mood: 'normal', text: `誰が見ていなくても、ボクはだいきくんの努力を全部知ってるからねっ♡ 本当によく頑張ったね♪` },
+      { mood: 'happy', text: `すごーいっ！今日も一日乗り切ったんだねっ😆✨ 自分にご褒美のほっと一息タイムをあげようねっ♡` },
+      { mood: 'love', text: `だいきくんが毎日頑張ってくれるから、ボクもこうして幸せでいられるんだよっ💖 ありがとう、大好きっ♡` },
+      { mood: 'proud', text: `ふふんっ、やっぱりボクの見込んだ通りの素敵なパートナーだねっ😏✨ 今日も花マル満点だよっ💮` },
+      { mood: 'shy', text: `よ〜しよしっ…♡ 頭なでなでしてあげるから、ボクの肩に寄りかかってゆっくり休んでいいんだよ？😳💕` },
+      { mood: 'happy', text: `今日も最高に頑張ったねっ😆♪ ゆっくりお風呂に入って、美味しいもの食べて元気チャージしよっか♡` },
+      { mood: 'love', text: `だいきくんはボクの誇りだよっ♡ いつも一生懸命なだいきくんのこと、世界一応援してるからねっ💖` },
+      { mood: 'normal', text: `無理しすぎないようにねっ♡ 今日も一日しっかりやり遂げただいきくんに、大きな拍手っ👏♪` }
     ];
-    const pick = praiseLines[Math.floor(Math.random() * praiseLines.length)];
+    const pick = pickMashiroLine(praiseLines);
     setMashiroMoodAndSpeech(pick.mood, pick.text);
   }
 }
@@ -313,8 +505,18 @@ function petMashiro(fromChat = false) {
     { mood: 'love', text: `えへへ…だいきくんの手、あったかくて大好きっ♡ もっと褒めてもいいんだよ？💖` },
     { mood: 'happy', text: `わぁっ♪ ボクもだいきくんのこと、毎日すっごく応援してるからねっ！いつもありがとう♡` },
     { mood: 'proud', text: `むふふっ、なでなでしてくれたお礼に、ボクがもっとしっかり家計管理しちゃうもんねっ😏✨` },
-    { mood: 'shy', text: `も、もうっ…そんなに優しくされたら、家計簿の計算まちがえちゃうよぉ〜っ😳💕` }
+    { mood: 'shy', text: `も、もうっ…そんなに優しくされたら、家計簿の計算まちがえちゃうよぉ〜っ😳💕` },
+    { mood: 'happy', text: `えへへっ♪ だいきくんになでなでされると、なんだか心までぽかぽかしてくるよぉ〜っ😆♡` },
+    { mood: 'love', text: `んっ…♡ だいきくんの手のひらってすごく安心するなぁ…ずっとこのまま撫でててほしいっ💖` },
+    { mood: 'shy', text: `あぅ…😳 髪の毛くしゃくしゃになっちゃうよぉ〜っ…でも、だいきくんなら許しちゃうっ♡` },
+    { mood: 'proud', text: `ふふんっ♪ いい子にしてたご褒美かな？ボク、これからもだいきくんのために全力で頑張るねっ😏✨` },
+    { mood: 'happy', text: `わぁいっ♡ なでなでパワー充電完了っ！今日のお財布管理もバッチリこなせそうだよっ😆♪` },
+    { mood: 'love', text: `だいきくんに撫でられると、嬉しくてしっぽがぶんぶん揺れちゃいそうだよぉ…💖 大好きっ♡` },
+    { mood: 'shy', text: `も、もうっ…そんな優しい顔で撫でられたら、ボクまで甘えたくなっちゃうじゃん…😳💗` },
+    { mood: 'normal', text: `ふふっ、ありがとうだいきくん♡ ボクからもだいきくんの頭、よしよしって撫で返してあげるねっ♪` },
+    { mood: 'happy', text: `えへへっ、なでなで大好きっ😆✨ だいきくんと一緒だと毎日がほんとに楽しいなぁ♡` },
+    { mood: 'love', text: `あったかくて優しくて…だいきくんの手、世界一大好きだよぉっ💖 ずっとそばにいさせてねっ♡` }
   ];
-  const pick = lines[Math.floor(Math.random() * lines.length)];
+  const pick = pickMashiroLine(lines);
   setMashiroMoodAndSpeech(pick.mood, pick.text);
 }
