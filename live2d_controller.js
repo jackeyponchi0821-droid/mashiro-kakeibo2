@@ -21,16 +21,16 @@ window.MashiroLive2D = {
       wrap.appendChild(canvas);
     }
 
-        if (!this.app) {
-      this.app = new PIXI.Application({
+              this.app = new PIXI.Application({
         view: canvas,
         autoStart: true,
         resizeTo: wrap,
         backgroundAlpha: 0,
-        resolution: Math.min(window.devicePixelRatio || 1, 2),
-        autoDensity: true
+        resolution: window.devicePixelRatio || 2,
+        autoDensity: true,
+        antialias: true
       });
-    }
+
 
 
     if (!this.model) {
