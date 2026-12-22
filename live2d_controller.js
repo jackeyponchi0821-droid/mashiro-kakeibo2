@@ -8,7 +8,7 @@ window.MashiroLive2D = {
   chatScale: 0.65,
   chatY: 0.8,      // 数字が小さいほど上、大きいほど下
   zoomScale: 0.75,
-  zoomY: 0.62,
+  zoomY: 0.8,
 
   async init() {
     const wrap = document.querySelector('#tab-chat .mashiro-avatar-wrap');
