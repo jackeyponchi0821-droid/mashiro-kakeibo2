@@ -1,0 +1,101 @@
+window.MashiroLive2D = {
+  app: null,
+  model: null,
+  enabled: false,
+  modelUrl: './hiyori_free_t08.model3.json',
+
+  async init() {
+    const wrap = document.querySelector('#tab-chat .mashiro-avatar-wrap');
+    if (!wrap) {
+      alert('エラー: #tab-chat .mashiro-avatar-wrap が見つかりません');
+      return false;
+    }
+    if (typeof PIXI === 'undefined' || !PIXI.live2d) {
+      alert('エラー: PixiJS または pixi-live2d-display が読み込めていません');
+      return false;
+    }
+
+    let canvas = document.getElementById('mashiroLive2DCanvas');
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.id = 'mashiroLive2DCanvas';
+      wrap.appendChild(canvas);
+    }
+
+    if (!this.app) {
+      this.app = new PIXI.Application({
+        view: canvas,
+        autoStart: true,
+        resizeTo: wrap,
+        backgroundAlpha: 0
+      });
+    }
+
+    if (!this.model) {
+      this.model = await PIXI.live2d.Live2DModel.from(this.modelUrl);
+      this.app.stage.addChild(this.model);
+      this.fit();
+      window.addEventListener('resize', () => this.fit());
+      window.addEventListener('pointermove', (e) => {
+        if (this.enabled && this.model) {
+          this.model.focus(e.clientX, e.clientY);
+        }
+      });
+    }
+    return true;
+  },
+
+  fit() {
+    const wrap = document.querySelector('#tab-chat .mashiro-avatar-wrap');
+    if (!this.model || !wrap) return;
+    const w = wrap.clientWidth || window.innerWidth;
+    const h = wrap.clientHeight || window.innerHeight;
+    const scale = Math.min(w / 800, h / 1200) * 0.65;
+    this.model.scale.set(scale);
+    this.model.anchor.set(0.5, 0.5);
+    this.model.x = w * 0.5;
+    this.model.y = h * 0.58;
+  },
+
+  async setEnabled(on) {
+    const card = document.getElementById('mashiroRoomCard');
+    const btn = document.getElementById('chatToggleLive2DBtn');
+
+    if (on) {
+      try {
+        const ok = await this.init();
+        if (!ok) return false;
+        this.enabled = true;
+        if (card) card.classList.add('live2d-mode');
+        if (btn) btn.textContent = '🖼️ イラスト';
+        localStorage.setItem('mashiro_render_mode', 'live2d');
+        this.fit();
+        return true;
+      } catch (err) {
+        alert('Live2D読み込みエラー: ' + (err && err.message ? err.message : err));
+        console.error(err);
+        return false;
+      }
+    } else {
+      this.enabled = false;
+      if (card) card.classList.remove('live2d-mode');
+      if (btn) btn.textContent = '🎭 Live2D';
+      localStorage.setItem('mashiro_render_mode', 'image');
+      return true;
+    }
+  },
+
+  async toggle() {
+    return await this.setEnabled(!this.enabled);
+  }
+};
+
+function toggleMashiroLive2D() {
+  window.MashiroLive2D.toggle();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (localStorage.getItem('mashiro_render_mode') === 'live2d') {
+    window.MashiroLive2D.setEnabled(true);
+  }
+});
