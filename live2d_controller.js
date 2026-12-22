@@ -21,17 +21,14 @@ window.MashiroLive2D = {
       wrap.appendChild(canvas);
     }
 
-              this.app = new PIXI.Application({
+      this.app = new PIXI.Application({
         view: canvas,
         autoStart: true,
         resizeTo: wrap,
         backgroundAlpha: 0,
-        resolution: window.devicePixelRatio || 2,
-        autoDensity: true,
+        resolution: Math.min(window.devicePixelRatio || 1, 2),
         antialias: true
       });
-
-
 
     if (!this.model) {
       this.model = await PIXI.live2d.Live2DModel.from(this.modelUrl);
