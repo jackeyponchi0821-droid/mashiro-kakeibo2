@@ -7,7 +7,7 @@ window.MashiroLive2D = {
   // ★ ここで通常画面・おさわり画面それぞれの位置とサイズを調整できます
   chatScale: 0.65,
   chatY: 0.8,      // 数字が小さいほど上、大きいほど下
-  zoomScale: 0.75,
+  zoomScale: 0.6,
   zoomY: 0.8,
 
   async init() {
