@@ -34,7 +34,6 @@ window.MashiroLive2D = {
       });
     }
 
-
     if (!this.model) {
       this.model = await PIXI.live2d.Live2DModel.from(this.modelUrl);
       this.app.stage.addChild(this.model);
@@ -45,10 +44,13 @@ window.MashiroLive2D = {
           this.model.focus(e.clientX, e.clientY);
         }
       });
+    } else {
+      this.refreshFit();
     }
     return true;
   },
 
+    
   refreshFit() {
     const zoomModal = document.getElementById('mashiroZoomModal');
     const isZoomOpen = zoomModal && zoomModal.classList.contains('open');
