@@ -54,7 +54,7 @@ window.MashiroLive2D = {
     this.model.scale.set(scale);
     this.model.anchor.set(0.5, 0.5);
     this.model.x = w * 0.5;
-    this.model.y = h * 0.65;
+    this.model.y = h * 0.9;
   },
 
   async setEnabled(on) {
