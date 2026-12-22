@@ -21,12 +21,18 @@ window.MashiroLive2D = {
       wrap.appendChild(canvas);
     }
 
+
+    if (!this.app) {
       this.app = new PIXI.Application({
         view: canvas,
         autoStart: true,
         resizeTo: wrap,
-        backgroundAlpha: 0
+        backgroundAlpha: 0,
+        resolution: window.devicePixelRatio || 2,
+        autoDensity: true,
+        antialias: true
       });
+    }
 
 
     if (!this.model) {
