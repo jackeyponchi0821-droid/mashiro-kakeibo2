@@ -106,18 +106,7 @@
 
       <!-- 左右端の半透明フローティングボタン（左＝タブ切替 ／ 右＝メニュー） -->
       <div class="chat-floating-dock hideable">
-        <!-- 左端：タブ切り替えボタン -->
-        <div class="chat-popup-anchor">
-          <div id="chatNavPopup" class="chat-popup-menu left">
-            <button type="button" class="popup-item" onclick="closeChatPopups(); switchTab('home')">🏠 ホーム</button>
-            <button type="button" class="popup-item" onclick="closeChatPopups(); switchTab('input')">📸 レシート</button>
-            <button type="button" class="popup-item" onclick="closeChatPopups(); switchTab('fixed')">💰 固定費</button>
-            <button type="button" class="popup-item" onclick="closeChatPopups(); switchTab('analytics')">📈 分析</button>
-            <button type="button" class="popup-item" onclick="closeChatPopups(); switchTab('export')">📊 抽出・設定</button>
-          </div>
-          <button type="button" class="dock-pill-btn" onclick="toggleChatPopup('chatNavPopup')">≡ タブ</button>
-        </div>
-
+        
         <!-- 右端：メニューボタン（カメラ・画像・着せ替え・表情8種のみ） -->
         <div class="chat-popup-anchor">
           <div id="chatFuncPopup" class="chat-popup-menu right menu-with-moods">
