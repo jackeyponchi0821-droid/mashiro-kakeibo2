@@ -25,10 +25,9 @@ window.MashiroLive2D = {
         view: canvas,
         autoStart: true,
         resizeTo: wrap,
-        backgroundAlpha: 0,
-        resolution: Math.min(window.devicePixelRatio || 1, 2),
-        antialias: true
+        backgroundAlpha: 0
       });
+
 
     if (!this.model) {
       this.model = await PIXI.live2d.Live2DModel.from(this.modelUrl);
