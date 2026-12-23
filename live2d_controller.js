@@ -63,7 +63,7 @@ window.MashiroLive2D = {
         autoStart: true,
         resizeTo: wrap,
         backgroundAlpha: 0,
-        resolution: Math.min(window.devicePixelRatio || 1, 1.5),
+        resolution: window.devicePixelRatio || 2,
         autoDensity: true,
         antialias: true
       });
@@ -138,7 +138,7 @@ window.MashiroLive2D = {
         return;
       }
 
-      const openVal = Math.abs(Math.sin(elapsed * 0.008)) * 0.9;
+      const openVal = Math.abs(Math.sin(elapsed * 0.004)) * 0.9;
       try {
         this.model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', openVal);
       } catch (e) {}
