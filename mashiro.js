@@ -2505,9 +2505,8 @@ function speakMashiroText(text) {
   if (female) utter.voice = female;
   mashiroSpeaking = true;
   mashiroSpokenCleanText = clean;
-  startMashiroBargeIn();
-  utter.onend = () => { mashiroSpeaking = false; stopMashiroBargeIn(); startMashiroListening(); };
-  utter.onerror = () => { mashiroSpeaking = false; stopMashiroBargeIn(); startMashiroListening(); };
+  utter.onend = () => { mashiroSpeaking = false; startMashiroListening(); };
+  utter.onerror = () => { mashiroSpeaking = false; startMashiroListening(); };
   window.speechSynthesis.speak(utter);
 }
 
@@ -2523,36 +2522,3 @@ function toggleMashiroVoice() {
 }
 
 
-function startMashiroBargeIn() {
-  if (!mashiroContinuousTalk) return;
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) return;
-  try {
-    mashiroBargeRecognition = new SpeechRecognition();
-    mashiroBargeRecognition.lang = 'ja-JP';
-    mashiroBargeRecognition.interimResults = true;
-    mashiroBargeRecognition.continuous = true;
-    mashiroBargeRecognition.onresult = (event) => {
-      let transcript = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
-      const t = transcript.trim();
-      if (t.length >= 2 && mashiroSpeaking && !mashiroSpokenCleanText.includes(t)) {
-        if (window.speechSynthesis) window.speechSynthesis.cancel();
-        mashiroSpeaking = false;
-        stopMashiroBargeIn();
-        const input = document.getElementById('mashiroChatInput');
-        if (input) input.value = t;
-        startMashiroListening();
-      }
-    };
-    mashiroBargeRecognition.onerror = () => {};
-    mashiroBargeRecognition.start();
-  } catch (e) {}
-}
-
-function stopMashiroBargeIn() {
-  if (mashiroBargeRecognition) {
-    try { mashiroBargeRecognition.stop(); } catch (e) {}
-    mashiroBargeRecognition = null;
-  }
-}
