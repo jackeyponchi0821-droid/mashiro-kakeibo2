@@ -2073,3 +2073,6 @@ html[data-theme="stealth"] .bottom-nav, body.stealth-mode .bottom-nav {
   background: rgba(255,255,255,0.97) !important;
   border-top: 1px solid #cbd5e1 !important;
 }
+
+body.chat-input-focused #tab-chat .mashiro-avatar-wrap { height: 52% !important; }
+body.chat-input-focused #tab-chat .mashiro-avatar img { object-position: center 0% !important; }

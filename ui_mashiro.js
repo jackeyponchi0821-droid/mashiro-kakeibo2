@@ -1498,3 +1498,9 @@ function handleChatImageDrop(event) {
     addFilesToPendingChatImages(files);
   }
 }
+document.addEventListener('focusin', (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains('line-chat-input')) document.body.classList.add('chat-input-focused');
+});
+document.addEventListener('focusout', (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains('line-chat-input')) document.body.classList.remove('chat-input-focused');
+});
