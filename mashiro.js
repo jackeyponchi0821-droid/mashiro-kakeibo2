@@ -2450,6 +2450,8 @@ function toggleMashiroVoiceInput() {
 
 // ===== 連続会話モード（ブラウザ標準音声・無料） =====
 let mashiroContinuousTalk = false;
+let mashiroVoiceOn = true;
+let mashiroVoiceAlways = false;
 let mashiroSpeaking = false;
 
 function toggleMashiroContinuousTalk() {
@@ -2479,15 +2481,16 @@ function startMashiroListening() {
 }
 
 function speakMashiroText(text) {
-  if (!mashiroContinuousTalk || !window.speechSynthesis || !text) return;
+  if (!mashiroVoiceOn || !window.speechSynthesis || !text) return;
+  if (!mashiroContinuousTalk && !mashiroVoiceAlways) return;
   const clean = String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
   if (!clean) { startMashiroListening(); return; }
   if (mashiroRecognition && mashiroListening) { try { mashiroRecognition.stop(); } catch (e) {} }
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(clean);
   utter.lang = 'ja-JP';
-  utter.pitch = 1.5;
-  utter.rate = 1.05;
+  utter.pitch = 1.15;
+  utter.rate = 1.0;
   const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.startsWith('ja'));
   const female = voices.find(v => /female|woman|kyoko|haruka|nanami|ayumi|sayaka/i.test(v.name)) || voices[0];
   if (female) utter.voice = female;
@@ -2495,4 +2498,15 @@ function speakMashiroText(text) {
   utter.onend = () => { mashiroSpeaking = false; startMashiroListening(); };
   utter.onerror = () => { mashiroSpeaking = false; startMashiroListening(); };
   window.speechSynthesis.speak(utter);
+}
+
+
+function toggleMashiroVoice() {
+  mashiroVoiceAlways = !mashiroVoiceAlways;
+  mashiroVoiceOn = true;
+  const btn = document.getElementById('mashiroVoiceToggleBtn');
+  if (btn) btn.textContent = mashiroVoiceAlways ? '🔇 声オフにする' : '🔊 声オン';
+  if (!mashiroVoiceAlways && window.speechSynthesis && !mashiroContinuousTalk) window.speechSynthesis.cancel();
+  if (typeof showToast === 'function') showToast(mashiroVoiceAlways ? '🔊 声オン♡ ボクが喋るよ♪' : '🔇 声オフだよっ');
+  if (typeof closeChatPopups === 'function') closeChatPopups();
 }
