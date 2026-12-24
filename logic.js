@@ -578,8 +578,10 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const totalExpenseProjected = fixedEffectiveTotal + varBudgetTotal;
   const futureProjectedExpense = Math.max(0, totalExpenseProjected - totalExpenseConfirmed);
 
-  const isActualOverProjected = totalExpenseConfirmed > totalExpenseProjected;
-  const effectiveExpenseForRemaining = isActualOverProjected ? totalExpenseConfirmed : totalExpenseProjected;
+  const unpaidTotal = (fixedEffectiveTotal - fixedPaidTotal) + upcomingSubs.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+  const confirmedPlusUnpaid = totalExpenseConfirmed + unpaidTotal;
+  const isActualOverProjected = confirmedPlusUnpaid > totalExpenseProjected;
+  const effectiveExpenseForRemaining = Math.max(totalExpenseProjected, confirmedPlusUnpaid);
   const remainingTotal = regularIncomeTotal - effectiveExpenseForRemaining;
   const remainingWithBonus = incomeTotal - effectiveExpenseForRemaining;
   const realCashRemaining = regularIncomeTotal - totalExpenseConfirmed;
