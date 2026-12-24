@@ -1650,14 +1650,17 @@ function openExpenseBreakdownModal(keepOpen = false) {
 
   const projectedDetailHtml = `
     <div class="breakdown-section">
-      <div class="breakdown-sec-head"><span>✅ 確定済の支出合計</span><span>${fmtYen(m.totalExpenseConfirmed)}</span></div>
-      <div class="breakdown-row"><span>支払済固定費（${paidFixed.length}件）</span><b>${fmtYen(m.fixedPaidTotal)}</b></div>
-      <div class="breakdown-row"><span>確定済変動費</span><b>${fmtYen(m.varSpentConfirmed)}</b></div>
+      <div class="breakdown-sec-head"><span>📅 見込み固定費</span><span>${fmtYen(m.fixedEffectiveTotal)}</span></div>
+      ${m.fixedCosts.map(f => `
+        <div class="breakdown-row">
+          <span>${escapeHtml(f.name)}</span>
+          <b>${fmtYen(getFixedEffectiveAmount(f))}</b>
+        </div>
+      `).join('')}
     </div>
 
-
     <div class="breakdown-section">
-      <div class="breakdown-sec-head"><span>🎯 変動費予算（ジャンル別）</span><span>${fmtYen(m.varBudgetTotal)}</span></div>
+      <div class="breakdown-sec-head"><span>🎯 見込み変動費（予算）</span><span>${fmtYen(m.varBudgetTotal)}</span></div>
       ${MAIN_CATEGORIES.map(c => `
         <div class="breakdown-row">
           <span>${escapeHtml(c)}</span>
