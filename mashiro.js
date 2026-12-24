@@ -2453,6 +2453,8 @@ let mashiroContinuousTalk = false;
 let mashiroVoiceOn = true;
 let mashiroVoiceAlways = false;
 let mashiroSpeaking = false;
+let mashiroBargeRecognition = null;
+let mashiroSpokenCleanText = '';
 
 function toggleMashiroContinuousTalk() {
   mashiroContinuousTalk = !mashiroContinuousTalk;
@@ -2502,8 +2504,10 @@ function speakMashiroText(text) {
   const female = voices.find(v => /female|woman|kyoko|haruka|nanami|ayumi|sayaka/i.test(v.name)) || voices[0];
   if (female) utter.voice = female;
   mashiroSpeaking = true;
-  utter.onend = () => { mashiroSpeaking = false; startMashiroListening(); };
-  utter.onerror = () => { mashiroSpeaking = false; startMashiroListening(); };
+  mashiroSpokenCleanText = clean;
+  startMashiroBargeIn();
+  utter.onend = () => { mashiroSpeaking = false; stopMashiroBargeIn(); startMashiroListening(); };
+  utter.onerror = () => { mashiroSpeaking = false; stopMashiroBargeIn(); startMashiroListening(); };
   window.speechSynthesis.speak(utter);
 }
 
@@ -2516,4 +2520,39 @@ function toggleMashiroVoice() {
   if (!mashiroVoiceAlways && window.speechSynthesis && !mashiroContinuousTalk) window.speechSynthesis.cancel();
   if (typeof showToast === 'function') showToast(mashiroVoiceAlways ? '🔊 声オン♡ ボクが喋るよ♪' : '🔇 声オフだよっ');
   if (typeof closeChatPopups === 'function') closeChatPopups();
+}
+
+
+function startMashiroBargeIn() {
+  if (!mashiroContinuousTalk) return;
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) return;
+  try {
+    mashiroBargeRecognition = new SpeechRecognition();
+    mashiroBargeRecognition.lang = 'ja-JP';
+    mashiroBargeRecognition.interimResults = true;
+    mashiroBargeRecognition.continuous = true;
+    mashiroBargeRecognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+      const t = transcript.trim();
+      if (t.length >= 2 && mashiroSpeaking && !mashiroSpokenCleanText.includes(t)) {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        mashiroSpeaking = false;
+        stopMashiroBargeIn();
+        const input = document.getElementById('mashiroChatInput');
+        if (input) input.value = t;
+        startMashiroListening();
+      }
+    };
+    mashiroBargeRecognition.onerror = () => {};
+    mashiroBargeRecognition.start();
+  } catch (e) {}
+}
+
+function stopMashiroBargeIn() {
+  if (mashiroBargeRecognition) {
+    try { mashiroBargeRecognition.stop(); } catch (e) {}
+    mashiroBargeRecognition = null;
+  }
 }
