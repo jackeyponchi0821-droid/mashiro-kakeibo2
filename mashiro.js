@@ -2496,7 +2496,7 @@ function speakMashiroText(text) {
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(clean);
   utter.lang = 'ja-JP';
-  utter.pitch = 1.4;
+  utter.pitch = 1.6;
   utter.rate = 0.95;
   const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.startsWith('ja'));
   const female = voices.find(v => /female|woman|kyoko|haruka|nanami|ayumi|sayaka/i.test(v.name)) || voices[0];
