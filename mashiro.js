@@ -772,6 +772,7 @@ function setMashiroMoodAndSpeech(mood, text, options = {}) {
     if (window.MashiroLive2D && typeof window.MashiroLive2D.startLipSync === 'function') {
       window.MashiroLive2D.startLipSync(cleanText);
     }
+    if (typeof speakMashiroText === 'function') speakMashiroText(cleanText);
   }
 
   if (typeof renderMoodSelectorBar === 'function') {
@@ -2437,9 +2438,61 @@ function toggleMashiroVoiceInput() {
     if (input && input.value.trim()) {
       mashiroVoiceAutoSend = false;
       if (typeof sendUserCustomChat === 'function') sendUserCustomChat();
+    } else if (mashiroContinuousTalk && !mashiroSpeaking) {
+      startMashiroListening();
     } else if (input) {
       input.focus();
     }
   };
   try { mashiroRecognition.start(); } catch (e) {}
+}
+
+
+// ===== 連続会話モード（ブラウザ標準音声・無料） =====
+let mashiroContinuousTalk = false;
+let mashiroSpeaking = false;
+
+function toggleMashiroContinuousTalk() {
+  mashiroContinuousTalk = !mashiroContinuousTalk;
+  const btn = document.getElementById('mashiroTalkBtn');
+  if (btn) {
+    btn.textContent = mashiroContinuousTalk ? '⏹️会話中' : '🔁会話';
+    btn.style.background = mashiroContinuousTalk ? '#ff4d6d' : 'var(--pink-100)';
+    btn.style.color = mashiroContinuousTalk ? '#fff' : 'var(--pink-600)';
+  }
+  if (mashiroContinuousTalk) {
+    if (typeof showToast === 'function') showToast('🔁 連続会話モードON♡ 話しかけてね♪');
+    startMashiroListening();
+  } else {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    mashiroSpeaking = false;
+    if (mashiroRecognition && mashiroListening) { try { mashiroRecognition.stop(); } catch (e) {} }
+    if (typeof showToast === 'function') showToast('連続会話モードOFFだよっ');
+  }
+}
+
+function startMashiroListening() {
+  if (!mashiroContinuousTalk || mashiroSpeaking || mashiroListening) return;
+  setTimeout(() => {
+    if (mashiroContinuousTalk && !mashiroSpeaking && !mashiroListening) toggleMashiroVoiceInput();
+  }, 400);
+}
+
+function speakMashiroText(text) {
+  if (!mashiroContinuousTalk || !window.speechSynthesis || !text) return;
+  const clean = String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+  if (!clean) { startMashiroListening(); return; }
+  if (mashiroRecognition && mashiroListening) { try { mashiroRecognition.stop(); } catch (e) {} }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.lang = 'ja-JP';
+  utter.pitch = 1.5;
+  utter.rate = 1.05;
+  const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.startsWith('ja'));
+  const female = voices.find(v => /female|woman|kyoko|haruka|nanami|ayumi|sayaka/i.test(v.name)) || voices[0];
+  if (female) utter.voice = female;
+  mashiroSpeaking = true;
+  utter.onend = () => { mashiroSpeaking = false; startMashiroListening(); };
+  utter.onerror = () => { mashiroSpeaking = false; startMashiroListening(); };
+  window.speechSynthesis.speak(utter);
 }
