@@ -2483,7 +2483,7 @@ function startMashiroListening() {
 }
 
 function speakMashiroText(text) {
-  if (!mashiroVoiceOn || !window.speechSynthesis || !text) return;
+  if (!mashiroVoiceOn || !window.speechSynthesis || !text) { if (mashiroContinuousTalk) setTimeout(startMashiroListening, 600); return; }
   const clean = String(text)
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
     .replace(/[♡♥♪]/g, '')
