@@ -838,7 +838,7 @@ function handleMashiroImageUpload(moodKey, event) {
     const img = new Image();
     img.onload = async () => {
       const canvas = document.createElement('canvas');
-      const maxSide = 1200;
+      const maxSide = 1000;
       let w = img.width;
       let h = img.height;
       if (w > maxSide || h > maxSide) {
@@ -852,10 +852,10 @@ function handleMashiroImageUpload(moodKey, event) {
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
 
-      const webpData = canvas.toDataURL('image/webp', 0.92);
+      const webpData = canvas.toDataURL('image/webp', 0.85);
       const finalData = webpData.startsWith('data:image/webp')
         ? webpData
-        : canvas.toDataURL('image/jpeg', 0.92);
+        : canvas.toDataURL('image/jpeg', 0.85);
 
       const currentMap = { ...getEmptyImagesMap(), ...getCostumeImages(targetStorageId) };
       currentMap[moodKey] = finalData;
