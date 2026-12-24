@@ -354,25 +354,6 @@ export default {
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ ok: true, service: 'mashiro-ai-proxy', providers: ['gemini', 'groq', 'grok', 'openai'] }, 200, headers);
     }
-    if (url.pathname === '/pending-expenses') {
-      if (!env.MASHIRO_CLIENT_TOKEN || request.headers.get('Authorization') !== `Bearer ${env.MASHIRO_CLIENT_TOKEN}`) {
-        return json({ error: '接続トークンが一致しません' }, 401, headers);
-      }
-      if (!env.USAGE_KV) return json({ error: 'KV未設定' }, 500, headers);
-      if (request.method === 'GET') {
-        const raw = await env.USAGE_KV.get('pending_expenses');
-        return json({ items: raw ? JSON.parse(raw) : [] }, 200, headers);
-      }
-      if (request.method === 'POST') {
-        const body = await request.json().catch(() => ({}));
-        if (body.clear) { await env.USAGE_KV.put('pending_expenses', '[]'); return json({ ok: true }, 200, headers); }
-        const raw = await env.USAGE_KV.get('pending_expenses');
-        const items = raw ? JSON.parse(raw) : [];
-        (body.items || []).forEach(it => { if (!items.some(x => x.id === it.id)) items.push(it); });
-        await env.USAGE_KV.put('pending_expenses', JSON.stringify(items.slice(-50)));
-        return json({ ok: true, count: items.length }, 200, headers);
-      }
-    }
     if (request.method !== 'POST' || url.pathname !== '/chat') return json({ error: 'Not found' }, 404, headers);
     if (!env.MASHIRO_CLIENT_TOKEN || request.headers.get('Authorization') !== `Bearer ${env.MASHIRO_CLIENT_TOKEN}`) {
       return json({ error: '接続トークンが一致しません' }, 401, headers);

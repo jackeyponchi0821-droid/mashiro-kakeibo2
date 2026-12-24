@@ -1504,26 +1504,3 @@ document.addEventListener('focusin', (e) => {
 document.addEventListener('focusout', (e) => {
   if (e.target && e.target.classList && e.target.classList.contains('line-chat-input')) document.body.classList.remove('chat-input-focused');
 });
-
-async function checkPendingExpenses() {
-  try {
-    const proxyUrl = (typeof getMashiroAiProxyUrl === 'function') ? getMashiroAiProxyUrl() : '';
-    if (!proxyUrl || /script\.google\.com/.test(proxyUrl)) return;
-    const res = await fetch(proxyUrl.replace(/\/$/, '') + '/pending-expenses', {
-      headers: { 'Authorization': 'Bearer ' + (typeof getMashiroAiClientToken === 'function' ? getMashiroAiClientToken() : '') }
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    const items = data.items || [];
-    if (!items.length) return;
-    const list = items.map(i => `${i.date || ''} ${i.store || ''} ${Number(i.amount || 0).toLocaleString()}円`).join('\n');
-    if (!confirm('明細メールから支出候補が届いてるよ\n\n' + list + '\n\n家計簿に登録する？')) return;
-    const m = getMonthData();
-    items.forEach(i => {
-      m.transactions.push({ id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), date: i.date || new Date().toISOString().slice(0, 10), store: i.store || '明細メール', amount: Number(i.amount) || 0, category: i.category || '食費、日用品', payment: i.payment || 'クレジット', memo: '明細メールから自動取り込み', items: [] });
-    });
-    saveData(); renderAll();
-    await fetch(proxyUrl.replace(/\/$/, '') + '/pending-expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getMashiroAiClientToken() }, body: JSON.stringify({ clear: true }) });
-  } catch (e) {}
-}
-window.addEventListener('load', () => setTimeout(checkPendingExpenses, 2500));
