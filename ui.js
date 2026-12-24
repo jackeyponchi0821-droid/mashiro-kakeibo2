@@ -1655,25 +1655,6 @@ function openExpenseBreakdownModal(keepOpen = false) {
       <div class="breakdown-row"><span>確定済変動費</span><b>${fmtYen(m.varSpentConfirmed)}</b></div>
     </div>
 
-    <div class="breakdown-section">
-      <div class="breakdown-sec-head"><span>🏠 未払固定費（${unpaidFixed.length}件）</span><span>${fmtYen(m.fixedUnpaidTotal)}</span></div>
-      ${unpaidFixed.length === 0 ? '<div style="font-size:12px;color:var(--mint);font-weight:700;">✨ 未払いの固定費はありません</div>' : unpaidFixed.map(f => `
-        <div class="breakdown-row">
-          <span>🏠 ${escapeHtml(f.name)}</span>
-          <b>${fmtYen(getFixedEffectiveAmount(f))}</b>
-        </div>
-      `).join('')}
-    </div>
-
-    <div class="breakdown-section">
-      <div class="breakdown-sec-head"><span>📅 未払サブスク予定（${m.upcomingSubs.length}件）</span><span>${fmtYen(m.scheduledSubsUnpaidTotal)}</span></div>
-      ${m.upcomingSubs.length === 0 ? '<div style="font-size:12px;color:var(--mint);font-weight:700;">✨ 未引き落としのサブスク予定はありません</div>' : m.upcomingSubs.map(s => `
-        <div class="breakdown-row">
-          <span>📅 毎月${s.day}日 ${escapeHtml(s.name)}</span>
-          <b>${fmtYen(s.amount)}</b>
-        </div>
-      `).join('')}
-    </div>
 
     <div class="breakdown-section">
       <div class="breakdown-sec-head"><span>🎯 変動費予算（ジャンル別）</span><span>${fmtYen(m.varBudgetTotal)}</span></div>
