@@ -385,6 +385,8 @@ window.MashiroLive2D = {
 
     if (on) {
       try {
+        if (btn) btn.textContent = '⏳ 読み込み中';
+        await loadMashiroLive2DLibs();
         const ok = await this.init();
         if (!ok) return false;
         this.enabled = true;
@@ -450,3 +452,22 @@ window.addEventListener('DOMContentLoaded', () => {
     window.MashiroLive2D.setEnabled(true);
   }
 });
+
+let mashiroLive2DLibsPromise = null;
+function loadMashiroLive2DLibs() {
+  if (window.PIXI && window.Live2DCubismCore) return Promise.resolve();
+  if (mashiroLive2DLibsPromise) return mashiroLive2DLibsPromise;
+  const urls = [
+    'https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js',
+    'https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js',
+    'https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js'
+  ];
+  mashiroLive2DLibsPromise = urls.reduce((chain, url) => chain.then(() => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = url;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Live2Dライブラリの読み込みに失敗しました'));
+    document.head.appendChild(script);
+  })), Promise.resolve());
+  return mashiroLive2DLibsPromise;
+}
