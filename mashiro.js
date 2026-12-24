@@ -2483,14 +2483,21 @@ function startMashiroListening() {
 function speakMashiroText(text) {
   if (!mashiroVoiceOn || !window.speechSynthesis || !text) return;
   if (!mashiroContinuousTalk && !mashiroVoiceAlways) return;
-  const clean = String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+  const clean = String(text)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/[♡♥♪]/g, '')
+    .replace(/〜+/g, 'ー')
+    .replace(/…+/g, '。')
+    .replace(/([ぁ-んァ-ヶ])\1{2,}/g, '$1$1')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!clean) { startMashiroListening(); return; }
   if (mashiroRecognition && mashiroListening) { try { mashiroRecognition.stop(); } catch (e) {} }
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(clean);
   utter.lang = 'ja-JP';
-  utter.pitch = 1.15;
-  utter.rate = 1.0;
+  utter.pitch = 1.4;
+  utter.rate = 0.95;
   const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.startsWith('ja'));
   const female = voices.find(v => /female|woman|kyoko|haruka|nanami|ayumi|sayaka/i.test(v.name)) || voices[0];
   if (female) utter.voice = female;
