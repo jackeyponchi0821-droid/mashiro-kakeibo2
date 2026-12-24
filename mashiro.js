@@ -2384,3 +2384,50 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   restorePersistedChatHistoryToUi();
 });
+// ===== マイク入力（Web Speech API） =====
+let mashiroRecognition = null;
+let mashiroListening = false;
+
+function toggleMashiroVoiceInput() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = document.getElementById('mashiroMicBtn');
+  const input = document.getElementById('mashiroChatInput');
+  if (!SpeechRecognition) {
+    if (typeof showToast === 'function') showToast('このブラウザはマイク入力に対応してないみたい…');
+    return;
+  }
+  if (mashiroListening && mashiroRecognition) {
+    mashiroRecognition.stop();
+    return;
+  }
+  mashiroRecognition = new SpeechRecognition();
+  mashiroRecognition.lang = 'ja-JP';
+  mashiroRecognition.interimResults = true;
+  mashiroRecognition.continuous = false;
+
+  mashiroRecognition.onstart = () => {
+    mashiroListening = true;
+    if (btn) { btn.textContent = '⏹️'; btn.style.background = '#ff4d6d'; }
+    if (input) input.placeholder = '聞いてるよ…話してね♡';
+  };
+  mashiroRecognition.onresult = (event) => {
+    let transcript = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+    }
+    if (input && transcript) input.value = transcript;
+  };
+  mashiroRecognition.onerror = (event) => {
+    if (typeof showToast === 'function') {
+      if (event.error === 'not-allowed') showToast('マイクの許可が必要だよ…設定を確認してね');
+      else if (event.error === 'no-speech') showToast('声が聞こえなかったよ…もう一度話してね♡');
+      else showToast('マイク入力でエラーが起きたよ…');
+    }
+  };
+  mashiroRecognition.onend = () => {
+    mashiroListening = false;
+    if (btn) { btn.textContent = '🎤'; btn.style.background = ''; }
+    if (input) { input.placeholder = '話しかける（写真貼付・支出報告OK♡）'; input.focus(); }
+  };
+  try { mashiroRecognition.start(); } catch (e) {}
+}
