@@ -1006,23 +1006,6 @@ async function updateAppIcons() {
     if (apple) apple.href = stealthIconUrl;
     if (fav) fav.href = stealthIconUrl;
 
-    if (manifestLink && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
-      const stealthManifest = {
-        name: 'スマート家計簿',
-        short_name: '家計簿',
-        start_url: location.href.split('#')[0],
-        display: 'standalone',
-        background_color: '#f1f5f9',
-        theme_color: '#334155',
-        icons: [{ src: stealthIconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
-      };
-      try {
-        if (dynamicManifestBlobUrl) URL.revokeObjectURL(dynamicManifestBlobUrl);
-        const blob = new Blob([JSON.stringify(stealthManifest)], { type: 'application/manifest+json' });
-        dynamicManifestBlobUrl = URL.createObjectURL(blob);
-        manifestLink.href = dynamicManifestBlobUrl;
-      } catch (e) {}
-    }
     return;
   }
 
@@ -1051,32 +1034,6 @@ async function updateAppIcons() {
     if (fav) fav.href = fallbackSvg;
   }
 
-  if (manifestLink && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
-    const iconEntry = hasValidImg && finalIconUrl
-      ? [{ src: finalIconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
-      : [{
-          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ff69a5'/%3E%3Ctext x='256' y='336' font-size='280' text-anchor='middle'%3E🎀%3C/text%3E%3C/svg%3E",
-          sizes: '512x512',
-          type: 'image/svg+xml',
-          purpose: 'any maskable'
-        }];
-
-    const manifestObj = {
-      name: 'マシロの愛妻家計簿 DX',
-      short_name: 'マシロ家計簿',
-      start_url: location.href.split('#')[0],
-      display: 'standalone',
-      background_color: tMeta.bg,
-      theme_color: tMeta.metaColor,
-      icons: iconEntry
-    };
-    try {
-      if (dynamicManifestBlobUrl) URL.revokeObjectURL(dynamicManifestBlobUrl);
-      const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-      dynamicManifestBlobUrl = URL.createObjectURL(blob);
-      manifestLink.href = dynamicManifestBlobUrl;
-    } catch (e) {}
-  }
 }
 
 // =========================================================
