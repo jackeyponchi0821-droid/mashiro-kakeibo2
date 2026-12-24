@@ -2484,7 +2484,6 @@ function startMashiroListening() {
 
 function speakMashiroText(text) {
   if (!mashiroVoiceOn || !window.speechSynthesis || !text) return;
-  if (!mashiroContinuousTalk && !mashiroVoiceAlways) return;
   const clean = String(text)
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
     .replace(/[♡♥♪]/g, '')
@@ -2512,12 +2511,11 @@ function speakMashiroText(text) {
 
 
 function toggleMashiroVoice() {
-  mashiroVoiceAlways = !mashiroVoiceAlways;
-  mashiroVoiceOn = true;
+  mashiroVoiceOn = !mashiroVoiceOn;
   const btn = document.getElementById('mashiroVoiceToggleBtn');
-  if (btn) btn.textContent = mashiroVoiceAlways ? '🔇 声オフにする' : '🔊 声オン';
-  if (!mashiroVoiceAlways && window.speechSynthesis && !mashiroContinuousTalk) window.speechSynthesis.cancel();
-  if (typeof showToast === 'function') showToast(mashiroVoiceAlways ? '🔊 声オン♡ ボクが喋るよ♪' : '🔇 声オフだよっ');
+  if (btn) btn.textContent = mashiroVoiceOn ? '🔊 声オン中' : '🔇 声オフ中';
+  if (!mashiroVoiceOn && window.speechSynthesis) window.speechSynthesis.cancel();
+  if (typeof showToast === 'function') showToast(mashiroVoiceOn ? '🔊 声オン♡ ボクが喋るよ♪' : '🔇 声オフだよっ');
   if (typeof closeChatPopups === 'function') closeChatPopups();
 }
 
