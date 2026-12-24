@@ -1266,7 +1266,7 @@ function renderMashiroEpisodesList() {
   let calCellsHtml = '';
 
   for (let i = 0; i < firstDow; i++) {
-    calCellsHtml += `<div class="cal-cell empty" style="min-height:46px;"></div>`;
+    calCellsHtml += `<div class="cal-cell empty" style="min-height:54px;"></div>`;
   }
 
   for (let d = 1; d <= daysInMonth; d++) {
@@ -1287,10 +1287,10 @@ function renderMashiroEpisodesList() {
     const countLabel = hasDiary ? `${entries.length}件` : '';
 
     calCellsHtml += `
-      <div class="${cls}" style="min-height:46px;cursor:pointer;" onclick="selectMemoryCalendarDay('${iso}')">
-        <span class="cal-day-num">${d}</span>
-        <span class="cal-stamp" style="font-size:13px;">${stamp}</span>
-        <span class="cal-amt" style="font-size:9.5px;color:var(--pink-600);font-weight:800;">${countLabel}</span>
+      <div class="${cls}" style="min-height:54px;cursor:pointer;${hasDiary ? 'background:var(--pink-100);border:2px solid var(--pink-400);opacity:1;' : 'opacity:0.85;'}" onclick="selectMemoryCalendarDay('${iso}')">
+        <span class="cal-day-num" style="font-size:13px;font-weight:800;">${d}</span>
+        <span class="cal-stamp" style="font-size:16px;line-height:1.1;">${stamp}</span>
+        <span class="cal-amt" style="font-size:10.5px;color:var(--pink-600);font-weight:800;">${countLabel}</span>
       </div>
     `;
   }
@@ -1343,8 +1343,8 @@ function renderMashiroEpisodesList() {
   const calendarHtml = `
     <div style="background:var(--card);border:1.5px solid var(--pink-200);border-radius:14px;padding:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <div style="font-weight:800;font-size:12.5px;color:var(--pink-600);">
-          📅 思い出・雑談カレンダー（今月 ${monthDiaryCount}件）
+        <div style="font-weight:800;font-size:14px;color:var(--pink-600);">
+          📅 ましろの思い出カレンダー（今月 ${monthDiaryCount}件）
         </div>
         <div style="display:flex;align-items:center;gap:5px;">
           <button type="button" class="icon-btn" style="padding:3px 8px;font-size:11px;" onclick="shiftMemoryCalendarMonth(-1)">◀</button>
@@ -1357,7 +1357,7 @@ function renderMashiroEpisodesList() {
         ${dowLabels.map((w, i) => `<div style="color:${i === 0 ? 'var(--red)' : (i === 6 ? 'var(--blue)' : 'var(--text-sub)')};">${w}</div>`).join('')}
       </div>
 
-      <div class="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;">
+      <div class="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">
         ${calCellsHtml}
       </div>
 
