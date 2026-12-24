@@ -2065,3 +2065,11 @@ body.chat-tab-locked:has(#mashiroRoomCard.chat-ui-hidden) .app-header {
 }
 #tab-chat .line-bubble.mashiro { background: rgba(255,255,255,0.88) !important; }
 #tab-chat .line-bubble.user { background: rgba(242,68,139,0.88) !important; }
+
+/* ステルス時の下部ピンク残り対策 */
+html[data-theme="stealth"], html[data-theme="stealth"] body,
+body.stealth-mode { background: #f1f5f9 !important; }
+html[data-theme="stealth"] .bottom-nav, body.stealth-mode .bottom-nav {
+  background: rgba(255,255,255,0.97) !important;
+  border-top: 1px solid #cbd5e1 !important;
+}
