@@ -2434,7 +2434,7 @@ function toggleMashiroVoiceInput() {
     mashiroListening = false;
     if (btn) { btn.textContent = '🎤'; btn.style.background = ''; }
     if (input) input.placeholder = '話しかける（写真貼付・支出報告OK♡）';
-    if (mashiroVoiceAutoSend && input && input.value.trim()) {
+    if (input && input.value.trim()) {
       mashiroVoiceAutoSend = false;
       if (typeof sendUserCustomChat === 'function') sendUserCustomChat();
     } else if (input) {
