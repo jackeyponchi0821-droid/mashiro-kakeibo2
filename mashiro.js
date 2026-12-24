@@ -2450,7 +2450,7 @@ function toggleMashiroVoiceInput() {
 
 // ===== 連続会話モード（ブラウザ標準音声・無料） =====
 let mashiroContinuousTalk = false;
-let mashiroVoiceOn = true;
+let mashiroVoiceOn = localStorage.getItem('mashiroVoiceOn') !== '0';
 let mashiroVoiceAlways = false;
 let mashiroSpeaking = false;
 let mashiroBargeRecognition = null;
@@ -2512,6 +2512,7 @@ function speakMashiroText(text) {
 
 function toggleMashiroVoice() {
   mashiroVoiceOn = !mashiroVoiceOn;
+  localStorage.setItem('mashiroVoiceOn', mashiroVoiceOn ? '1' : '0');
   const btn = document.getElementById('mashiroVoiceToggleBtn');
   if (btn) btn.textContent = mashiroVoiceOn ? '🔊 声オン中' : '🔇 声オフ中';
   if (!mashiroVoiceOn && window.speechSynthesis) window.speechSynthesis.cancel();
@@ -2520,3 +2521,9 @@ function toggleMashiroVoice() {
 }
 
 
+
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('mashiroVoiceToggleBtn');
+  if (btn) btn.textContent = mashiroVoiceOn ? '🔊 声オン中' : '🔇 声オフ中';
+});
