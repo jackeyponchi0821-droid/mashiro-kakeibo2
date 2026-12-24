@@ -76,9 +76,14 @@ window.MashiroLive2D = {
 
       // 毎フレームの描画直前に現在の表情を維持する
       this.app.ticker.add(() => {
-        if (this.enabled && this.model && this._currentMood !== 'normal') {
-          this.setEmotion(this._currentMood);
-        }
+        if (!this.enabled || !this.model) return;
+        if (this._currentMood !== 'normal') this.setEmotion(this._currentMood);
+        try {
+          const core = this.model.internalModel.coreModel;
+          const t = performance.now() / 1000;
+          core.setParameterValueById('ParamBreath', 0.5 + Math.sin(t * 1.6) * 0.5);
+          core.setParameterValueById('ParamBodyAngleZ', Math.sin(t * 0.7) * 2);
+        } catch (e) {}
       });
 
       window.addEventListener('resize', () => this.refreshFit());
@@ -88,6 +93,7 @@ window.MashiroLive2D = {
         }
       });
 
+      this.loadTransform();
       this.setupTouchControls();
       this.setupVisibilityHandler();
     } else {
@@ -212,7 +218,19 @@ window.MashiroLive2D = {
     this.userZoom = 1;
     this.userX = 0;
     this.userY = 0;
+    this.saveTransform();
     this.refreshFit();
+  },
+
+  saveTransform() {
+    try { localStorage.setItem('mashiro_live2d_transform', JSON.stringify({ zoom: this.userZoom, x: this.userX, y: this.userY })); } catch (e) {}
+  },
+
+  loadTransform() {
+    try {
+      const d = JSON.parse(localStorage.getItem('mashiro_live2d_transform') || 'null');
+      if (d) { this.userZoom = d.zoom || 1; this.userX = d.x || 0; this.userY = d.y || 0; }
+    } catch (e) {}
   },
 
   setupTouchControls() {
@@ -280,6 +298,7 @@ window.MashiroLive2D = {
 
     const onTouchEnd = (e) => {
       if (e.touches.length < 2) {
+        if (this._touchState.active) this.saveTransform();
         this._touchState.active = false;
       }
     };
