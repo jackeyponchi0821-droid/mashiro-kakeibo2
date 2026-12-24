@@ -2387,6 +2387,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 // ===== マイク入力（Web Speech API） =====
 let mashiroRecognition = null;
 let mashiroListening = false;
+let mashiroVoiceAutoSend = false;
 
 function toggleMashiroVoiceInput() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2412,10 +2413,15 @@ function toggleMashiroVoiceInput() {
   };
   mashiroRecognition.onresult = (event) => {
     let transcript = '';
+    let isFinal = false;
     for (let i = event.resultIndex; i < event.results.length; i++) {
       transcript += event.results[i][0].transcript;
+      if (event.results[i].isFinal) isFinal = true;
     }
     if (input && transcript) input.value = transcript;
+    if (isFinal && transcript.trim()) {
+      mashiroVoiceAutoSend = true;
+    }
   };
   mashiroRecognition.onerror = (event) => {
     if (typeof showToast === 'function') {
@@ -2427,7 +2433,13 @@ function toggleMashiroVoiceInput() {
   mashiroRecognition.onend = () => {
     mashiroListening = false;
     if (btn) { btn.textContent = '🎤'; btn.style.background = ''; }
-    if (input) { input.placeholder = '話しかける（写真貼付・支出報告OK♡）'; input.focus(); }
+    if (input) input.placeholder = '話しかける（写真貼付・支出報告OK♡）';
+    if (mashiroVoiceAutoSend && input && input.value.trim()) {
+      mashiroVoiceAutoSend = false;
+      if (typeof sendUserCustomChat === 'function') sendUserCustomChat();
+    } else if (input) {
+      input.focus();
+    }
   };
   try { mashiroRecognition.start(); } catch (e) {}
 }
