@@ -364,19 +364,18 @@ function renderHomeKPIs(m) {
 
   const formulaText = m.isActualOverProjected
     ? `通常収入 ${fmtYen(m.regularIncomeTotal)} − 実際の支出 ${fmtYen(m.totalExpenseConfirmed)}`
-    : `通常収入 ${fmtYen(m.regularIncomeTotal)} − 見込み支出 ${fmtYen(m.totalExpenseProjected)}`;
+    : `通常収入 ${fmtYen(m.regularIncomeTotal)} − 予算合計 ${fmtYen(m.totalExpenseProjected)}`;
 
   const kpiTopLabel = m.isActualOverProjected
-    ? `${isStealth ? '💰' : '💖'} 残り使えるお金（実績）`
-    : `${isStealth ? '💰' : '💖'} 残り使えるお金（見込）`;
+    ? `${isStealth ? '💰' : '💖'} 残り使えるお金（実際の支出で計算中）`
+    : `${isStealth ? '💰' : '💖'} 残り使えるお金（予算で計算中）`;
 
   grid.innerHTML = `
     <div class="kpi-box highlight tappable" onclick="openRemainingDetailModal()">
       <div class="kpi-label">${kpiTopLabel} ▸</div>
       <div class="kpi-value">${fmtYen(m.remainingTotal)}</div>
       <div class="dual-pill-box">
-        ${formulaText}<br>
-        <span style="opacity:0.9;font-size:10px;">現時点の手元確定残：${fmtYen(m.realCashRemaining)}</span>
+        ${formulaText}
       </div>
       ${bonusNote}
     </div>
