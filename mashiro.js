@@ -2486,7 +2486,9 @@ function speakMashiroText(text) {
   if (!mashiroVoiceOn || !window.speechSynthesis || !text) { if (mashiroContinuousTalk) setTimeout(startMashiroListening, 600); return; }
   const clean = String(text)
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-    .replace(/[♡♥♪]/g, '')
+    .replace(/[♡♥♪\/／\\|｜]/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/（[^）]*）/g, '')
     .replace(/〜+/g, 'ー')
     .replace(/…+/g, '。')
     .replace(/([ぁ-んァ-ヶ])\1{2,}/g, '$1$1')
