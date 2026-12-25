@@ -162,7 +162,7 @@ function applyStealthUIState() {
     if (document.getElementById('tab-chat')?.classList.contains('active')) {
       switchTab('home');
     }
-    switchExportSubTab('sheet');
+    switchExportSubTab('persona');
   } else {
     document.title = 'マシロの愛妻家計簿 DX ♡';
     if (docTitle) docTitle.textContent = 'マシロの愛妻家計簿 DX ♡';

@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.25-02</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.25-03</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -529,9 +529,9 @@
     </div>
 
     <div class="sub-pills" style="margin-bottom:10px;">
-      <button type="button" class="sub-pill stealth-hide" id="ex-pill-persona" onclick="switchExportSubTab('persona')">💖 ましろ設定</button>
+      <button type="button" class="sub-pill stealth-hide active" id="ex-pill-persona" onclick="switchExportSubTab('persona')">💖 ましろ設定</button>
       <button type="button" class="sub-pill stealth-hide" id="ex-pill-images" onclick="switchExportSubTab('images')">👗 画像設定</button>
-      <button type="button" class="sub-pill active" id="ex-pill-sheet" onclick="switchExportSubTab('sheet')">📊 データ抽出</button>
+      <button type="button" class="sub-pill" id="ex-pill-sheet" onclick="switchExportSubTab('sheet')">📊 データ抽出</button>
       <button type="button" class="sub-pill stealth-hide" id="ex-pill-ai" onclick="switchExportSubTab('ai')">🤖 AI設定</button>
     </div>
 
