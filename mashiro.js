@@ -2451,6 +2451,7 @@ function toggleMashiroVoiceInput() {
 // ===== 連続会話モード（ブラウザ標準音声・無料） =====
 let mashiroContinuousTalk = false;
 let mashiroVoiceOn = localStorage.getItem('mashiroVoiceOn') !== '0';
+(function(){ const today=new Date().toDateString(); if(localStorage.getItem('mashiroVoiceOffDate')!==today){ localStorage.setItem('mashiroVoiceOffDate',today); mashiroVoiceOn=false; localStorage.setItem('mashiroVoiceOn','0'); } })();
 let mashiroVoiceAlways = false;
 let mashiroSpeaking = false;
 let mashiroBargeRecognition = null;
