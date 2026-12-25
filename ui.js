@@ -371,8 +371,8 @@ function renderHomeKPIs(m) {
     : `${isStealth ? '💰' : '💖'} 残り使えるお金（見込）`;
 
   grid.innerHTML = `
-    <div class="kpi-box highlight">
-      <div class="kpi-label">${kpiTopLabel}</div>
+    <div class="kpi-box highlight tappable" onclick="openRemainingDetailModal()">
+      <div class="kpi-label">${kpiTopLabel} ▸</div>
       <div class="kpi-value">${fmtYen(m.remainingTotal)}</div>
       <div class="dual-pill-box">
         ${formulaText}<br>
@@ -1571,6 +1571,28 @@ function saveVariableBudgets() {
 function setExpenseBreakdownTab(tab) {
   expenseBreakdownTab = tab;
   openExpenseBreakdownModal(true);
+}
+
+
+function openRemainingDetailModal() {
+  const m = calcMonthMetrics();
+  const over = m.isActualOverProjected;
+  const html = `
+    <div style="font-size:14px;line-height:2;">
+      <div style="font-weight:800;font-size:16px;margin-bottom:8px;">残り使えるお金の計算</div>
+      <div>通常収入：${fmtYen(m.regularIncomeTotal)}</div>
+      <div>予算合計（見込み支出）：${fmtYen(m.totalExpenseProjected)}</div>
+      <div>実際の支出（確定済＋未払い）：${fmtYen(m.totalExpenseConfirmed + m.fixedUnpaidTotal + m.scheduledSubsUnpaidTotal)}</div>
+      <hr style="margin:10px 0;">
+      ${over
+        ? `<div style="font-weight:800;color:var(--red);">実際の支出が予算合計を上回っているため</div><div>通常収入 ${fmtYen(m.regularIncomeTotal)} − 実際の支出 ${fmtYen(m.totalExpenseConfirmed)} ＝ <b>${fmtYen(m.remainingTotal)}</b></div>`
+        : `<div style="font-weight:800;color:var(--mint);">予算の範囲内のため</div><div>通常収入 ${fmtYen(m.regularIncomeTotal)} − 予算合計 ${fmtYen(m.totalExpenseProjected)} ＝ <b>${fmtYen(m.remainingTotal)}</b></div>`}
+      <div style="margin-top:8px;font-size:12px;opacity:0.85;">現時点の手元確定残：${fmtYen(m.realCashRemaining)}${m.bonusAmount>0?`<br>※賞与 ${fmtYen(m.bonusAmount)} は別枠保管`:''}</div>
+    </div>`;
+  let modal=document.getElementById('remainingDetailModal');
+  if(!modal){document.body.insertAdjacentHTML('beforeend',`<div id="remainingDetailModal" class="overlay" onclick="closeModalOnBg(event,'remainingDetailModal')"><div class="modal" style="max-width:480px;"><div id="remainingDetailBody"></div><button class="btn btn-primary" style="margin-top:8px;" onclick="closeModal('remainingDetailModal')">閉じる</button></div></div>`);modal=document.getElementById('remainingDetailModal');}
+  document.getElementById('remainingDetailBody').innerHTML=html;
+  modal.classList.add('show');
 }
 
 function openExpenseBreakdownModal(keepOpen = false) {
