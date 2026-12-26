@@ -1947,3 +1947,38 @@ async function autoSyncUpload() {
     setSyncStatus('☁️ 自動で保存したよっ♡ ' + new Date(payload.syncedAt).toLocaleString('ja-JP'));
   } catch (_) {}
 }
+
+// 背景画像（後ろのレイヤー）
+function applyMashiroBackground() {
+  const layer = document.getElementById('mashiroBgLayer');
+  if (!layer) return;
+  const img = localStorage.getItem('mashiro_background_image') || '';
+  layer.style.backgroundImage = img ? `url(${img})` : '';
+}
+function setMashiroBackground(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1080 / img.width);
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      localStorage.setItem('mashiro_background_image', canvas.toDataURL('image/webp', 0.82));
+      applyMashiroBackground();
+      showToast('🖼️ 背景画像を設定したよっ♡');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+function clearMashiroBackground() {
+  localStorage.removeItem('mashiro_background_image');
+  applyMashiroBackground();
+  showToast('背景画像を消したよっ♡');
+}
+document.addEventListener('DOMContentLoaded', applyMashiroBackground);
