@@ -37,9 +37,9 @@ window.MashiroLive2D = {
   // 感情ごとのLive2Dパラメータ設定
   _emotionPresets: {
     normal:  { eyeLSmile: 0,   eyeRSmile: 0,   browLY: 0,    browRY: 0,    browLAngle: 0,    browRAngle: 0,    mouthForm: 0,    cheek: 0 },
-    happy:   { eyeLSmile: 1,   eyeRSmile: 1,   browLY: 0.3,  browRY: 0.3,  browLAngle: 0,    browRAngle: 0,    mouthForm: 1,    cheek: 0.3 },
-    shy:     { eyeLSmile: 0.4, eyeRSmile: 0.4, browLY: -0.2, browRY: -0.2, browLAngle: -0.2, browRAngle: -0.2, mouthForm: 0.4,  cheek: 1 },
-    love:    { eyeLSmile: 0.8, eyeRSmile: 0.8, browLY: 0.2,  browRY: 0.2,  browLAngle: -0.1, browRAngle: -0.1, mouthForm: 1,    cheek: 1 },
+    happy:   { eyeLSmile: 1,   eyeRSmile: 1,   browLY: 0.5,  browRY: 0.5,  browLAngle: 0.1,  browRAngle: 0.1,  mouthForm: 1,    cheek: 0.6 },
+    shy:     { eyeLSmile: 0.7, eyeRSmile: 0.7, browLY: -0.3, browRY: -0.3, browLAngle: -0.4, browRAngle: -0.4, mouthForm: 0.6,  cheek: 1 },
+    love:    { eyeLSmile: 1,   eyeRSmile: 1,   browLY: 0.3,  browRY: 0.3,  browLAngle: -0.2, browRAngle: -0.2, mouthForm: 1,    cheek: 1 },
     proud:   { eyeLSmile: 0.6, eyeRSmile: 0.6, browLY: 0.4,  browRY: 0.4,  browLAngle: 0.2,  browRAngle: 0.2,  mouthForm: 0.8,  cheek: 0.2 },
     panic:   { eyeLSmile: 0,   eyeRSmile: 0,   browLY: 0.6,  browRY: 0.6,  browLAngle: -0.5, browRAngle: -0.5, mouthForm: -0.8, cheek: 0.4 },
     worried: { eyeLSmile: 0,   eyeRSmile: 0,   browLY: -0.5, browRY: -0.5, browLAngle: -0.6, browRAngle: -0.6, mouthForm: -0.6, cheek: 0 },
