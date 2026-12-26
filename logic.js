@@ -1756,10 +1756,24 @@ const SYNC_SHA_KEY = 'mashiro_kakeibo_sync_sha';
 const SYNC_AT_KEY = 'mashiro_kakeibo_last_sync_iso';
 
 function getSyncConfig() {
-  const proxyUrl = typeof getMashiroAiProxyUrl === 'function' ? getMashiroAiProxyUrl() : (localStorage.getItem('mashiro_ai_proxy_url') || '');
-  const clientToken = typeof getMashiroAiClientToken === 'function' ? getMashiroAiClientToken() : (localStorage.getItem('mashiro_ai_client_token') || '');
+  const urlEl = document.getElementById('syncWorkerUrlInput');
+  const tokenEl = document.getElementById('syncTokenInput');
+  const proxyUrl = (urlEl && urlEl.value.trim()) || localStorage.getItem('mashiro_sync_worker_url') || '';
+  const clientToken = (tokenEl && tokenEl.value.trim()) || localStorage.getItem('mashiro_sync_token') || '';
+  if (proxyUrl) localStorage.setItem('mashiro_sync_worker_url', String(proxyUrl).replace(/\/$/, ''));
+  if (clientToken) localStorage.setItem('mashiro_sync_token', String(clientToken));
   return { proxyUrl: String(proxyUrl || '').replace(/\/$/, ''), clientToken: String(clientToken || '') };
 }
+
+function initSyncSettingsUi() {
+  const urlEl = document.getElementById('syncWorkerUrlInput');
+  const tokenEl = document.getElementById('syncTokenInput');
+  if (urlEl && !urlEl.value) urlEl.value = localStorage.getItem('mashiro_sync_worker_url') || '';
+  if (tokenEl && !tokenEl.value) tokenEl.value = localStorage.getItem('mashiro_sync_token') || '';
+  const last = localStorage.getItem(SYNC_AT_KEY);
+  if (last) setSyncStatus('☁️ 最終同期：' + new Date(last).toLocaleString('ja-JP'));
+}
+document.addEventListener('DOMContentLoaded', initSyncSettingsUi);
 
 function setSyncStatus(text) {
   const el = document.getElementById('syncStatusText');
@@ -1768,7 +1782,7 @@ function setSyncStatus(text) {
 
 async function syncFetch(method, bodyObj) {
   const { proxyUrl, clientToken } = getSyncConfig();
-  if (!proxyUrl || !clientToken) throw new Error('AI設定でWorkerのURLと接続トークンを先に入れてね');
+  if (!proxyUrl || !clientToken) throw new Error('同期用のURLと合言葉を先に入れてね');
   const res = await fetch(proxyUrl + '/sync', {
     method,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + clientToken },

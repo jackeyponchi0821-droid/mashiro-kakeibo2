@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.26-01</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.26-02</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -523,6 +523,8 @@
         ☁️ GitHubの非公開リポジトリにデータを保存して、別の端末でも同じ家計簿を使えます。
         <span id="syncStatusText" style="display:block;margin-top:4px;font-weight:700;"></span>
       </p>
+      <input type="url" id="syncWorkerUrlInput" class="input" placeholder="同期用WorkerのURL" style="width:100%;margin-bottom:6px;">
+      <input type="password" id="syncTokenInput" class="input" placeholder="同期用の合言葉" style="width:100%;margin-bottom:10px;">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
         <button class="btn btn-primary btn-sm" style="width:100%;" onclick="syncUploadToGitHub()">☁️ GitHubへ保存</button>
         <button class="btn btn-soft btn-sm" style="width:100%;" onclick="syncDownloadFromGitHub()">☁️ GitHubから読込</button>
