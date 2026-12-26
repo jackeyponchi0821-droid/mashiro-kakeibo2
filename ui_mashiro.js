@@ -1180,7 +1180,7 @@ function renderMashiroEpisodesList() {
     <div style="background:var(--pink-50);border:1.5px solid var(--pink-200);border-radius:14px;padding:10px;margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:6px;flex-wrap:wrap;">
         <div style="font-weight:800;font-size:12.5px;color:var(--pink-600);">
-          📌 好み・習慣 ／ 重要ルール（${permanentList.length}件）
+          📌 好み・習慣 ／ 重要ルール ／ 記念日（${permanentList.length}件）
         </div>
         ${typeof runManualMemoryConsolidation === 'function' ? `
           <button type="button" class="icon-btn" style="padding:3px 9px;font-size:10.5px;font-weight:800;" onclick="runManualMemoryConsolidation()">
@@ -1322,7 +1322,7 @@ function renderMashiroEpisodesList() {
     </div>
   `;
 
-  box.innerHTML = permanentHtml + calendarHtml;
+  box.innerHTML = permanentHtml;
 }
 
 async function addManualMemoryFromUi() {
