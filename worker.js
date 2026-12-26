@@ -1,6 +1,6 @@
 /**
  * Mashiro AI proxy - Cloudflare Workers (Gemini + Groq + Grok + OpenAI / Vision + Long JSON + Retry)
- * Secrets: GEMINI_API_KEY, GROQ_API_KEY, XAI_API_KEY, OPENAI_API_KEY, MASHIRO_CLIENT_TOKEN
+ * Secrets: GEMINI_API_KEY, GROQ_API_KEY, XAI_API_KEY, OPENAI_API_KEY, MASHIRO_CLIENT_TOKEN, GITHUB_TOKEN
  * Vars:
  *   GEMINI_MODEL       (default: gemini-2.5-flash-lite)
  *   GROQ_MODEL         (default: llama-3.3-70b-versatile)
@@ -344,6 +344,54 @@ async function addUsage(env, result) {
   return next;
 }
 
+// 家計簿データ同期: 非公開リポジトリ mashiro-kakeibo-data の kakeibo-data.json を読み書きする
+const SYNC_REPO = 'jackeyponchi0821-droid/mashiro-kakeibo-data';
+const SYNC_PATH = 'kakeibo-data.json';
+async function githubSync(request, env, headers) {
+  if (!env.GITHUB_TOKEN) return json({ error: 'WorkerにGITHUB_TOKENが設定されていません' }, 503, headers);
+  const api = `https://api.github.com/repos/${SYNC_REPO}/contents/${SYNC_PATH}`;
+  const ghHeaders = {
+    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'mashiro-kakeibo-sync',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  if (request.method === 'GET') {
+    const r = await fetch(api, { headers: ghHeaders });
+    if (r.status === 404) return json({ exists: false }, 200, headers);
+    if (!r.ok) return json({ error: `GitHub読み込み失敗 (${r.status})` }, 502, headers);
+    const data = await r.json();
+    const text = new TextDecoder().decode(Uint8Array.from(atob(String(data.content || '').replace(/\n/g, '')), c => c.charCodeAt(0)));
+    let payload = null;
+    try { payload = JSON.parse(text); } catch (_) {}
+    return json({ exists: true, sha: data.sha, payload }, 200, headers);
+  }
+  if (request.method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'リクエストJSONが不正です' }, 400, headers); }
+    if (!body || typeof body !== 'object' || !body.payload || !body.payload.months) {
+      return json({ error: '保存するデータの形式が違います' }, 400, headers);
+    }
+    const text = JSON.stringify(body.payload);
+    const bytes = new TextEncoder().encode(text);
+    let binary = '';
+    bytes.forEach(b => { binary += String.fromCharCode(b); });
+    const putBody = {
+      message: `家計簿データ同期 ${new Date().toISOString()}`,
+      content: btoa(binary)
+    };
+    if (body.sha) putBody.sha = body.sha;
+    const r = await fetch(api, { method: 'PUT', headers: { ...ghHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify(putBody) });
+    if (!r.ok) {
+      const detail = await r.text().catch(() => '');
+      return json({ error: `GitHub保存失敗 (${r.status})`, detail: detail.slice(0, 200) }, 502, headers);
+    }
+    const data = await r.json();
+    return json({ ok: true, sha: data.content?.sha || null }, 200, headers);
+  }
+  return json({ error: 'Not found' }, 404, headers);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
@@ -354,10 +402,11 @@ export default {
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ ok: true, service: 'mashiro-ai-proxy', providers: ['gemini', 'groq', 'grok', 'openai'] }, 200, headers);
     }
-    if (request.method !== 'POST' || url.pathname !== '/chat') return json({ error: 'Not found' }, 404, headers);
+    if (!((request.method === 'POST' && url.pathname === '/chat') || url.pathname === '/sync')) return json({ error: 'Not found' }, 404, headers);
     if (!env.MASHIRO_CLIENT_TOKEN || request.headers.get('Authorization') !== `Bearer ${env.MASHIRO_CLIENT_TOKEN}`) {
       return json({ error: '接続トークンが一致しません' }, 401, headers);
     }
+    if (url.pathname === '/sync') return githubSync(request, env, headers);
 
     let body;
     try { body = await request.json(); } catch { return json({ error: 'リクエストJSONが不正です' }, 400, headers); }

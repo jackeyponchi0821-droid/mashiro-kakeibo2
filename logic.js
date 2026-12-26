@@ -1641,7 +1641,7 @@ function downloadCSV(type) {
   showToast('📥 CSVファイルをダウンロードしたよっ♪');
 }
 
-async function exportFullBackup() {
+async function buildFullBackupPayload() {
   const allCostumeImgs = await MashiroImageDB.getAll();
   const aiSettings = {
     proxyUrl: typeof getMashiroAiProxyUrl === 'function' ? getMashiroAiProxyUrl() : (localStorage.getItem('mashiro_ai_proxy_url') || ''),
@@ -1652,13 +1652,18 @@ async function exportFullBackup() {
     ? MashiroMemoryDB.exportMemoryBundle()
     : null;
   const learnedDict = loadLearnedSubcatDict();
-  const payload = {
+  return {
     ...appData,
     aiSettings,
     mashiroMemory,
     learnedSubcatDict: learnedDict,
-    costumeImages: { ...costumeImagesCache, ...allCostumeImgs }
+    costumeImages: { ...costumeImagesCache, ...allCostumeImgs },
+    syncedAt: new Date().toISOString()
   };
+}
+
+async function exportFullBackup() {
+  const payload = await buildFullBackupPayload();
   const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -1670,6 +1675,58 @@ async function exportFullBackup() {
   setLastBackupDate(getTodayISO());
   if (typeof renderExportTab === 'function') renderExportTab();
   showToast('💾 全データ・記憶＆学習辞書・着せ替え画像をバックアップ保存したよっ♡');
+}
+
+async function applyFullBackupPayload(parsed) {
+  const rawCostumeImages = (parsed.costumeImages && typeof parsed.costumeImages === 'object') ? parsed.costumeImages : null;
+  const rawAiSettings = (parsed.aiSettings && typeof parsed.aiSettings === 'object') ? parsed.aiSettings : null;
+  const rawMashiroMemory = (parsed.mashiroMemory && typeof parsed.mashiroMemory === 'object') ? parsed.mashiroMemory : null;
+  const rawLearnedDict = (parsed.learnedSubcatDict && typeof parsed.learnedSubcatDict === 'object') ? parsed.learnedSubcatDict : null;
+  delete parsed.costumeImages;
+  delete parsed.aiSettings;
+  delete parsed.mashiroMemory;
+  delete parsed.learnedSubcatDict;
+  delete parsed.syncedAt;
+  appData = migrateAppData(parsed);
+  if (rawLearnedDict) saveLearnedSubcatDict(rawLearnedDict);
+  if (rawAiSettings) {
+    try {
+      if (rawAiSettings.proxyUrl) localStorage.setItem('mashiro_ai_proxy_url', String(rawAiSettings.proxyUrl).trim().replace(/\/$/, ''));
+      else localStorage.removeItem('mashiro_ai_proxy_url');
+      if (rawAiSettings.clientToken) localStorage.setItem('mashiro_ai_client_token', String(rawAiSettings.clientToken).trim());
+      else localStorage.removeItem('mashiro_ai_client_token');
+      if (rawAiSettings.provider) localStorage.setItem('mashiro_ai_provider', String(rawAiSettings.provider).trim());
+      if (typeof updateMashiroAiSettingsUi === 'function') updateMashiroAiSettingsUi();
+    } catch (err) {}
+  }
+  if (rawMashiroMemory && typeof MashiroMemoryDB !== 'undefined' && typeof MashiroMemoryDB.importMemoryBundle === 'function') {
+    await MashiroMemoryDB.importMemoryBundle(rawMashiroMemory);
+  }
+  if (rawCostumeImages) {
+    const sanitizedImages = {};
+    const sharedKey = typeof TICKLE_SHARED_IMAGE_KEY !== 'undefined' ? TICKLE_SHARED_IMAGE_KEY : '__tickle_shared__';
+    Object.entries(rawCostumeImages).forEach(([cid, moodMap]) => {
+      if (moodMap && typeof moodMap === 'object') {
+        const cleanMoodMap = cid === sharedKey ? {} : getEmptyImagesMap();
+        Object.entries(moodMap).forEach(([mKey, val]) => {
+          const isAllowedKey = (mKey in cleanMoodMap) || String(mKey).startsWith('tickle_') || String(mKey).startsWith('normal_wipe_');
+          if (isAllowedKey && typeof val === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(val)) {
+            cleanMoodMap[mKey] = val;
+          }
+        });
+        sanitizedImages[cid] = cleanMoodMap;
+      }
+    });
+    costumeImagesCache = sanitizedImages;
+    await MashiroImageDB.replaceAll(costumeImagesCache);
+  } else {
+    costumeImagesCache = await MashiroImageDB.getAll();
+  }
+  saveData();
+  applyStealthUIState();
+  renderAll();
+  renderExportTab();
+  setMashiroMoodAndSpeech(currentMood, '', { skipChat: true });
 }
 
 function importFullBackup(event) {
@@ -1684,86 +1741,88 @@ function importFullBackup(event) {
         showToast('⚠️ バックアップファイルの形式が違うみたい…');
         return;
       }
-      if (!confirm('現在の家計簿データ・マシロの記憶・AI接続設定・衣装画像をバックアップの内容で上書き復元しますか？')) {
-        return;
-      }
-      const rawCostumeImages = (parsed.costumeImages && typeof parsed.costumeImages === 'object')
-        ? parsed.costumeImages
-        : null;
-      const rawAiSettings = (parsed.aiSettings && typeof parsed.aiSettings === 'object')
-        ? parsed.aiSettings
-        : null;
-      const rawMashiroMemory = (parsed.mashiroMemory && typeof parsed.mashiroMemory === 'object')
-        ? parsed.mashiroMemory
-        : null;
-      const rawLearnedDict = (parsed.learnedSubcatDict && typeof parsed.learnedSubcatDict === 'object')
-        ? parsed.learnedSubcatDict
-        : null;
-      delete parsed.costumeImages;
-      delete parsed.aiSettings;
-      delete parsed.mashiroMemory;
-      delete parsed.learnedSubcatDict;
-
-      appData = migrateAppData(parsed);
-
-      if (rawLearnedDict) {
-        saveLearnedSubcatDict(rawLearnedDict);
-      }
-
-      if (rawAiSettings) {
-        try {
-          if (rawAiSettings.proxyUrl) {
-            localStorage.setItem('mashiro_ai_proxy_url', String(rawAiSettings.proxyUrl).trim().replace(/\/$/, ''));
-          } else {
-            localStorage.removeItem('mashiro_ai_proxy_url');
-          }
-          if (rawAiSettings.clientToken) {
-            localStorage.setItem('mashiro_ai_client_token', String(rawAiSettings.clientToken).trim());
-          } else {
-            localStorage.removeItem('mashiro_ai_client_token');
-          }
-          if (rawAiSettings.provider) {
-            localStorage.setItem('mashiro_ai_provider', String(rawAiSettings.provider).trim());
-          }
-          if (typeof updateMashiroAiSettingsUi === 'function') {
-            updateMashiroAiSettingsUi();
-          }
-        } catch (err) {}
-      }
-
-      if (rawMashiroMemory && typeof MashiroMemoryDB !== 'undefined' && typeof MashiroMemoryDB.importMemoryBundle === 'function') {
-        await MashiroMemoryDB.importMemoryBundle(rawMashiroMemory);
-      }
-
-      if (rawCostumeImages) {
-        const sanitizedImages = {};
-        const sharedKey = typeof TICKLE_SHARED_IMAGE_KEY !== 'undefined' ? TICKLE_SHARED_IMAGE_KEY : '__tickle_shared__';
-        Object.entries(rawCostumeImages).forEach(([cid, moodMap]) => {
-          if (moodMap && typeof moodMap === 'object') {
-            const cleanMoodMap = cid === sharedKey ? {} : getEmptyImagesMap();
-            Object.entries(moodMap).forEach(([mKey, val]) => {
-              const isAllowedKey = (mKey in cleanMoodMap) || String(mKey).startsWith('tickle_') || String(mKey).startsWith('normal_wipe_');
-              if (isAllowedKey && typeof val === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(val)) {
-                cleanMoodMap[mKey] = val;
-              }
-            });
-            sanitizedImages[cid] = cleanMoodMap;
-          }
-        });
-        costumeImagesCache = sanitizedImages;
-        await MashiroImageDB.replaceAll(costumeImagesCache);
-      } else {
-        costumeImagesCache = await MashiroImageDB.getAll();
-      }
-      saveData();
-      applyStealthUIState();
-      renderAll();
-      renderExportTab();
-      setMashiroMoodAndSpeech(currentMood, '', { skipChat: true });
+      if (!confirm('現在の家計簿データ・マシロの記憶・AI接続設定・衣装画像をバックアップの内容で上書き復元しますか？')) return;
+      await applyFullBackupPayload(parsed);
       showToast('💖 バックアップから全データ・記憶・学習辞書・画像を復元したよっ！');
     } catch (err) {
       showToast('⚠️ 読み込みに失敗しちゃった…');
     }
   };
   reader.readAsText(file);
+}
+
+// ===== GitHub非公開リポジトリ同期（Cloudflare Worker経由） =====
+const SYNC_SHA_KEY = 'mashiro_kakeibo_sync_sha';
+const SYNC_AT_KEY = 'mashiro_kakeibo_last_sync_iso';
+
+function getSyncConfig() {
+  const proxyUrl = typeof getMashiroAiProxyUrl === 'function' ? getMashiroAiProxyUrl() : (localStorage.getItem('mashiro_ai_proxy_url') || '');
+  const clientToken = typeof getMashiroAiClientToken === 'function' ? getMashiroAiClientToken() : (localStorage.getItem('mashiro_ai_client_token') || '');
+  return { proxyUrl: String(proxyUrl || '').replace(/\/$/, ''), clientToken: String(clientToken || '') };
+}
+
+function setSyncStatus(text) {
+  const el = document.getElementById('syncStatusText');
+  if (el) el.textContent = text;
+}
+
+async function syncFetch(method, bodyObj) {
+  const { proxyUrl, clientToken } = getSyncConfig();
+  if (!proxyUrl || !clientToken) throw new Error('AI設定でWorkerのURLと接続トークンを先に入れてね');
+  const res = await fetch(proxyUrl + '/sync', {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + clientToken },
+    body: bodyObj ? JSON.stringify(bodyObj) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('同期に失敗したよ (' + res.status + ')'));
+  return data;
+}
+
+async function syncUploadToGitHub() {
+  try {
+    setSyncStatus('☁️ アップロード中…');
+    const remote = await syncFetch('GET');
+    const knownSha = localStorage.getItem(SYNC_SHA_KEY) || '';
+    if (remote.exists && knownSha && remote.sha !== knownSha) {
+      if (!confirm('別の端末で更新されたデータがあるみたい。この端末のデータで上書きしちゃうけど、いい？')) {
+        setSyncStatus('アップロードをやめたよ');
+        return;
+      }
+    }
+    const payload = await buildFullBackupPayload();
+    const result = await syncFetch('POST', { payload, sha: remote.exists ? remote.sha : null });
+    if (result.sha) localStorage.setItem(SYNC_SHA_KEY, result.sha);
+    localStorage.setItem(SYNC_AT_KEY, payload.syncedAt);
+    setSyncStatus('☁️ 最終同期：' + new Date(payload.syncedAt).toLocaleString('ja-JP'));
+    showToast('☁️ GitHubにデータを保存したよっ♡');
+  } catch (err) {
+    setSyncStatus('⚠️ ' + err.message);
+    showToast('⚠️ ' + err.message);
+  }
+}
+
+async function syncDownloadFromGitHub() {
+  try {
+    setSyncStatus('☁️ ダウンロード中…');
+    const remote = await syncFetch('GET');
+    if (!remote.exists || !remote.payload || !remote.payload.months) {
+      setSyncStatus('GitHubにまだデータがないよ。先にアップロードしてね');
+      showToast('⚠️ GitHubにまだデータがないよ');
+      return;
+    }
+    const when = remote.payload.syncedAt ? new Date(remote.payload.syncedAt).toLocaleString('ja-JP') : '不明';
+    if (!confirm('GitHubのデータ（' + when + ' 保存）で、この端末のデータを上書きするよ。いい？')) {
+      setSyncStatus('ダウンロードをやめたよ');
+      return;
+    }
+    await applyFullBackupPayload(remote.payload);
+    if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
+    localStorage.setItem(SYNC_AT_KEY, remote.payload.syncedAt || new Date().toISOString());
+    setSyncStatus('☁️ 最終同期：' + when);
+    showToast('☁️ GitHubからデータを読み込んだよっ♡');
+  } catch (err) {
+    setSyncStatus('⚠️ ' + err.message);
+    showToast('⚠️ ' + err.message);
+  }
 }
