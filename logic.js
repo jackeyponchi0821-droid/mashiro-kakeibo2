@@ -1785,7 +1785,7 @@ async function syncFetch(method, bodyObj) {
   if (!proxyUrl || !clientToken) throw new Error('同期用のURLと合言葉を先に入れてね');
   const res = await fetch(proxyUrl + '/sync', {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + clientToken },
+    headers: { 'Content-Type': 'application/json', 'X-Sync-Token': clientToken },
     body: bodyObj ? JSON.stringify(bodyObj) : undefined
   });
   const data = await res.json().catch(() => ({}));
@@ -1798,14 +1798,14 @@ async function syncUploadToGitHub() {
     setSyncStatus('☁️ アップロード中…');
     const remote = await syncFetch('GET');
     const knownSha = localStorage.getItem(SYNC_SHA_KEY) || '';
-    if (remote.exists && knownSha && remote.sha !== knownSha) {
+    if (remote.data && knownSha && remote.sha !== knownSha) {
       if (!confirm('別の端末で更新されたデータがあるみたい。この端末のデータで上書きしちゃうけど、いい？')) {
         setSyncStatus('アップロードをやめたよ');
         return;
       }
     }
     const payload = await buildFullBackupPayload();
-    const result = await syncFetch('POST', { payload, sha: remote.exists ? remote.sha : null });
+    const result = await syncFetch('PUT', { data: payload, sha: remote.sha || undefined });
     if (result.sha) localStorage.setItem(SYNC_SHA_KEY, result.sha);
     localStorage.setItem(SYNC_AT_KEY, payload.syncedAt);
     setSyncStatus('☁️ 最終同期：' + new Date(payload.syncedAt).toLocaleString('ja-JP'));
@@ -1820,19 +1820,19 @@ async function syncDownloadFromGitHub() {
   try {
     setSyncStatus('☁️ ダウンロード中…');
     const remote = await syncFetch('GET');
-    if (!remote.exists || !remote.payload || !remote.payload.months) {
+    if (!remote.data || !remote.data.months) {
       setSyncStatus('GitHubにまだデータがないよ。先にアップロードしてね');
       showToast('⚠️ GitHubにまだデータがないよ');
       return;
     }
-    const when = remote.payload.syncedAt ? new Date(remote.payload.syncedAt).toLocaleString('ja-JP') : '不明';
+    const when = remote.data.syncedAt ? new Date(remote.data.syncedAt).toLocaleString('ja-JP') : '不明';
     if (!confirm('GitHubのデータ（' + when + ' 保存）で、この端末のデータを上書きするよ。いい？')) {
       setSyncStatus('ダウンロードをやめたよ');
       return;
     }
-    await applyFullBackupPayload(remote.payload);
+    await applyFullBackupPayload(remote.data);
     if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
-    localStorage.setItem(SYNC_AT_KEY, remote.payload.syncedAt || new Date().toISOString());
+    localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt || new Date().toISOString());
     setSyncStatus('☁️ 最終同期：' + when);
     showToast('☁️ GitHubからデータを読み込んだよっ♡');
   } catch (err) {
