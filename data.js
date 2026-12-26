@@ -550,6 +550,7 @@ function saveData(dataObj = appData) {
     const clone = { ...dataObj };
     delete clone.images;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(clone));
+    if (typeof scheduleAutoSyncUpload === 'function') scheduleAutoSyncUpload();
   } catch (e) {
     if (typeof showToast === 'function') {
       showToast('⚠️ データの保存に失敗しました');

@@ -1830,7 +1830,9 @@ async function syncDownloadFromGitHub() {
       setSyncStatus('ダウンロードをやめたよ');
       return;
     }
+    autoSyncApplying = true;
     await applyFullBackupPayload(remote.data);
+    autoSyncApplying = false;
     if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
     localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt || new Date().toISOString());
     setSyncStatus('☁️ 最終同期：' + when);
@@ -1850,7 +1852,9 @@ async function autoSyncDownload() {
     if (!remote.data || !remote.data.months) return;
     const knownSha = localStorage.getItem(SYNC_SHA_KEY) || '';
     if (remote.sha && remote.sha === knownSha) return;
+    autoSyncApplying = true;
     await applyFullBackupPayload(remote.data);
+    autoSyncApplying = false;
     if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
     if (remote.data.syncedAt) localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt);
     setSyncStatus('☁️ 自動で読み込んだよっ♡');
@@ -1921,4 +1925,25 @@ function renderMashiroCalendar() {
       (list.length ? list.map(ep => `<div style="background:var(--pink-50);border:1.5px solid var(--pink-200);border-radius:12px;padding:10px;margin-bottom:8px;"><span class="badge" style="font-size:10px;">${escapeHtml(ep.category || '')}</span><div style="font-size:13px;margin-top:4px;line-height:1.5;">${escapeHtml(ep.text || '')}</div></div>`).join('')
         : '<div style="color:var(--text-sub);font-size:12px;">この日の思い出はまだないよ♡</div>');
   }
+}
+
+// 自動保存：データが変わったら少し待ってGitHubへ保存
+let autoSyncUploadTimer = null;
+let autoSyncApplying = false;
+function scheduleAutoSyncUpload() {
+  if (autoSyncApplying) return;
+  clearTimeout(autoSyncUploadTimer);
+  autoSyncUploadTimer = setTimeout(autoSyncUpload, 3000);
+}
+async function autoSyncUpload() {
+  try {
+    const { proxyUrl, clientToken } = getSyncConfig();
+    if (!proxyUrl || !clientToken) return;
+    const remote = await syncFetch('GET');
+    const payload = await buildFullBackupPayload();
+    const result = await syncFetch('PUT', { data: payload, sha: remote.sha || undefined });
+    if (result.sha) localStorage.setItem(SYNC_SHA_KEY, result.sha);
+    localStorage.setItem(SYNC_AT_KEY, payload.syncedAt);
+    setSyncStatus('☁️ 自動で保存したよっ♡ ' + new Date(payload.syncedAt).toLocaleString('ja-JP'));
+  } catch (_) {}
 }
