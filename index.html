@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.27-06</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.27-07</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -694,7 +694,6 @@
             <select id="newMemCategory" class="select" style="padding:6px 7px;font-size:11.5px;">
               <option value="好み・習慣">💖 好み・習慣</option>
               <option value="重要ルール">📌 重要ルール</option>
-              <option value="思い出・雑談">💬 思い出・雑談</option>
               <option value="記念日・イベント">🎉 記念日</option>
             </select>
             <input type="text" id="newMemText" class="input" placeholder="新しい記憶を追加（例：カレーは中辛派）" style="padding:6px 9px;font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addManualMemoryFromUi();}">
