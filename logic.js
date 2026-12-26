@@ -1657,7 +1657,7 @@ async function buildFullBackupPayload() {
     aiSettings,
     mashiroMemory,
     learnedSubcatDict: learnedDict,
-    costumeImages: { ...costumeImagesCache, ...allCostumeImgs },
+    costumeImages: (() => { const all = { ...costumeImagesCache, ...allCostumeImgs }; const id = appData.activeCostumeId; return id && all[id] ? { [id]: all[id] } : {}; })(),
     syncedAt: new Date().toISOString()
   };
 }
@@ -1717,7 +1717,7 @@ async function applyFullBackupPayload(parsed) {
         sanitizedImages[cid] = cleanMoodMap;
       }
     });
-    costumeImagesCache = sanitizedImages;
+    costumeImagesCache = { ...(await MashiroImageDB.getAll()), ...sanitizedImages };
     await MashiroImageDB.replaceAll(costumeImagesCache);
   } else {
     costumeImagesCache = await MashiroImageDB.getAll();
