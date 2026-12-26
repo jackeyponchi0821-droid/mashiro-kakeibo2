@@ -1859,3 +1859,66 @@ async function autoSyncDownload() {
 }
 document.addEventListener('DOMContentLoaded', () => setTimeout(autoSyncDownload, 1500));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) autoSyncDownload(); });
+
+// ましろタブ内切り替え（設定／カレンダー）
+let mashiroCalendarMonth = '';
+let mashiroCalendarSelected = '';
+function switchMashiroSubTab(key) {
+  const isCal = key === 'calendar';
+  const set = document.getElementById('mashiroSubSettings');
+  const cal = document.getElementById('mashiroSubCalendar');
+  if (set) set.style.display = isCal ? 'none' : 'block';
+  if (cal) cal.style.display = isCal ? 'block' : 'none';
+  document.getElementById('mashiro-pill-settings')?.classList.toggle('active', !isCal);
+  document.getElementById('mashiro-pill-calendar')?.classList.toggle('active', isCal);
+  if (isCal) renderMashiroCalendar();
+}
+function mashiroCalendarMove(diff) {
+  const [y, m] = mashiroCalendarMonth.split('-').map(Number);
+  const d = new Date(y, m - 1 + diff, 1);
+  mashiroCalendarMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  renderMashiroCalendar();
+}
+function renderMashiroCalendar() {
+  const box = document.getElementById('mashiroCalendarBox');
+  const mem = document.getElementById('mashiroCalendarMemories');
+  if (!box) return;
+  const today = new Date();
+  if (!mashiroCalendarMonth) mashiroCalendarMonth = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
+  const [y, m] = mashiroCalendarMonth.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const days = new Date(y, m, 0).getDate();
+  const eps = (typeof getMashiroEpisodes === 'function') ? getMashiroEpisodes() : [];
+  const byDate = {};
+  eps.forEach(ep => {
+    const t = ep.createdAt || ep.updatedAt;
+    if (!t) return;
+    const d = new Date(t);
+    const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    (byDate[iso] = byDate[iso] || []).push(ep);
+  });
+  let cells = '';
+  for (let i = 0; i < first.getDay(); i++) cells += '<div></div>';
+  for (let day = 1; day <= days; day++) {
+    const iso = mashiroCalendarMonth + '-' + String(day).padStart(2, '0');
+    const has = byDate[iso] && byDate[iso].length;
+    const isToday = iso === today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    cells += `<button type="button" onclick="mashiroCalendarSelected='${iso}';renderMashiroCalendar()" style="aspect-ratio:1;border-radius:12px;border:1.5px solid ${isToday ? 'var(--pink-500)' : 'var(--pink-200)'};background:${mashiroCalendarSelected === iso ? 'var(--pink-500)' : 'var(--card)'};color:${mashiroCalendarSelected === iso ? '#fff' : 'var(--text)'};font-size:15px;font-weight:800;position:relative;">${day}${has ? '<span style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font-size:9px;">💖</span>' : ''}</button>`;
+  }
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <button type="button" class="btn btn-soft btn-sm" onclick="mashiroCalendarMove(-1)">◀ 前月</button>
+      <div style="font-size:18px;font-weight:900;color:var(--pink-600);">${y}年${m}月</div>
+      <button type="button" class="btn btn-soft btn-sm" onclick="mashiroCalendarMove(1)">翌月 ▶</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px;font-weight:800;color:var(--text-sub);margin-bottom:6px;">
+      <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">${cells}</div>`;
+  if (mem) {
+    const list = mashiroCalendarSelected ? (byDate[mashiroCalendarSelected] || []) : eps.slice(0, 20);
+    mem.innerHTML = `<div style="font-weight:900;color:var(--pink-600);margin-bottom:8px;">💖 ${mashiroCalendarSelected ? mashiroCalendarSelected + ' の思い出' : '最近の思い出'}</div>` +
+      (list.length ? list.map(ep => `<div style="background:var(--pink-50);border:1.5px solid var(--pink-200);border-radius:12px;padding:10px;margin-bottom:8px;"><span class="badge" style="font-size:10px;">${escapeHtml(ep.category || '')}</span><div style="font-size:13px;margin-top:4px;line-height:1.5;">${escapeHtml(ep.text || '')}</div></div>`).join('')
+        : '<div style="color:var(--text-sub);font-size:12px;">この日の思い出はまだないよ♡</div>');
+  }
+}
