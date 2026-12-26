@@ -1840,3 +1840,22 @@ async function syncDownloadFromGitHub() {
     showToast('⚠️ ' + err.message);
   }
 }
+
+// 自動読み込み：起動時と画面に戻ったときに、GitHub側が新しければ取り込む
+async function autoSyncDownload() {
+  try {
+    const { proxyUrl, clientToken } = getSyncConfig();
+    if (!proxyUrl || !clientToken) return;
+    const remote = await syncFetch('GET');
+    if (!remote.data || !remote.data.months) return;
+    const knownSha = localStorage.getItem(SYNC_SHA_KEY) || '';
+    if (remote.sha && remote.sha === knownSha) return;
+    await applyFullBackupPayload(remote.data);
+    if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
+    if (remote.data.syncedAt) localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt);
+    setSyncStatus('☁️ 自動で読み込んだよっ♡');
+    showToast('☁️ 最新のデータを読み込んだよっ♡');
+  } catch (_) {}
+}
+document.addEventListener('DOMContentLoaded', () => setTimeout(autoSyncDownload, 1500));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) autoSyncDownload(); });
