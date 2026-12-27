@@ -138,7 +138,8 @@ let costumeImagesCache = {};
 // X-Sync-Token（同期の合言葉）付きで取得し、Blob URL化して表示する。
 // 合言葉未設定・取得失敗時は従来の端末内画像へフォールバックする。
 const REMOTE_COSTUME_IMAGES = {
-  'cos_1796456310559_s998': ['happy', 'love', 'proud', 'panic', 'worried', 'cry']
+  'cos_1796456310559_s998': ['happy', 'love', 'proud', 'panic', 'worried', 'cry'],
+  'cos_default': ['normal', 'happy', 'shy', 'love', 'proud', 'panic', 'worried', 'cry']
 };
 // 背景：名前 -> データリポジトリ内のパス（例: 'room': 'images/backgrounds/room.svg'）
 const REMOTE_BACKGROUND_IMAGES = {};
