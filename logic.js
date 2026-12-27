@@ -1646,7 +1646,7 @@ function downloadCSV(type) {
   showToast('📥 CSVファイルをダウンロードしたよっ♪');
 }
 
-async function buildFullBackupPayload() {
+async function buildFullBackupPayload(options = {}) {
   const allCostumeImgs = await MashiroImageDB.getAll();
   const aiSettings = {
     proxyUrl: typeof getMashiroAiProxyUrl === 'function' ? getMashiroAiProxyUrl() : (localStorage.getItem('mashiro_ai_proxy_url') || ''),
@@ -1662,7 +1662,17 @@ async function buildFullBackupPayload() {
     aiSettings,
     mashiroMemory,
     learnedSubcatDict: learnedDict,
-    costumeImages: (() => { const all = { ...costumeImagesCache, ...allCostumeImgs }; const id = appData.activeCostumeId; return id && all[id] ? { [id]: all[id] } : {}; })(),
+    costumeImages: (() => {
+      const all = { ...costumeImagesCache, ...allCostumeImgs };
+      const id = appData.activeCostumeId;
+      if (!id || !all[id]) return {};
+      const map = { ...all[id] };
+      // 同期時はサーバー配信済みの表情を外して軽くする（端末内の既存画像は消さない）
+      if (options.lightImages && typeof REMOTE_COSTUME_IMAGES !== 'undefined' && REMOTE_COSTUME_IMAGES[id]) {
+        REMOTE_COSTUME_IMAGES[id].forEach(mood => { delete map[mood]; });
+      }
+      return { [id]: map };
+    })(),
     syncedAt: new Date().toISOString()
   };
 }
@@ -1722,7 +1732,13 @@ async function applyFullBackupPayload(parsed) {
         sanitizedImages[cid] = cleanMoodMap;
       }
     });
-    costumeImagesCache = { ...(await MashiroImageDB.getAll()), ...sanitizedImages };
+    const existingImages = await MashiroImageDB.getAll();
+    costumeImagesCache = { ...existingImages };
+    Object.entries(sanitizedImages).forEach(([cid, moodMap]) => {
+      const merged = { ...(existingImages[cid] || {}) };
+      Object.entries(moodMap || {}).forEach(([mKey, val]) => { if (val) merged[mKey] = val; });
+      costumeImagesCache[cid] = merged;
+    });
     await MashiroImageDB.replaceAll(costumeImagesCache);
   } else {
     costumeImagesCache = await MashiroImageDB.getAll();
@@ -1809,7 +1825,7 @@ async function syncUploadToGitHub() {
         return;
       }
     }
-    const payload = await buildFullBackupPayload();
+    const payload = await buildFullBackupPayload({ lightImages: true });
     const result = await syncFetch('PUT', { data: payload, sha: remote.sha || undefined });
     if (result.sha) localStorage.setItem(SYNC_SHA_KEY, result.sha);
     localStorage.setItem(SYNC_AT_KEY, payload.syncedAt);
@@ -1945,7 +1961,7 @@ async function autoSyncUpload() {
     const { proxyUrl, clientToken } = getSyncConfig();
     if (!proxyUrl || !clientToken) return;
     const remote = await syncFetch('GET');
-    const payload = await buildFullBackupPayload();
+    const payload = await buildFullBackupPayload({ lightImages: true });
     const result = await syncFetch('PUT', { data: payload, sha: remote.sha || undefined });
     if (result.sha) localStorage.setItem(SYNC_SHA_KEY, result.sha);
     localStorage.setItem(SYNC_AT_KEY, payload.syncedAt);
@@ -1957,8 +1973,23 @@ async function autoSyncUpload() {
 function applyMashiroBackground() {
   const layer = document.getElementById('mashiroBgLayer');
   if (!layer) return;
-  const img = localStorage.getItem('mashiro_background_image') || '';
-  layer.style.backgroundImage = img ? `url(${img})` : '';
+  const localImg = localStorage.getItem('mashiro_background_image') || '';
+  const remoteName = localStorage.getItem('mashiro_background_remote_name') || '';
+  const remoteUrl = (remoteName && typeof getRemoteBackgroundImageUrl === 'function')
+    ? getRemoteBackgroundImageUrl(remoteName) : '';
+  if (remoteUrl) {
+    const probe = new Image();
+    probe.onload = () => { layer.style.backgroundImage = `url(${remoteUrl})`; };
+    probe.onerror = () => { layer.style.backgroundImage = localImg ? `url(${localImg})` : ''; };
+    probe.src = remoteUrl;
+    return;
+  }
+  layer.style.backgroundImage = localImg ? `url(${localImg})` : '';
+}
+function setMashiroRemoteBackground(name) {
+  if (name) localStorage.setItem('mashiro_background_remote_name', String(name));
+  else localStorage.removeItem('mashiro_background_remote_name');
+  applyMashiroBackground();
 }
 function setMashiroBackground(input) {
   const file = input.files && input.files[0];
@@ -1973,6 +2004,7 @@ function setMashiroBackground(input) {
       canvas.height = Math.round(img.height * scale);
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       localStorage.setItem('mashiro_background_image', canvas.toDataURL('image/webp', 0.82));
+      localStorage.removeItem('mashiro_background_remote_name');
       applyMashiroBackground();
       showToast('🖼️ 背景画像を設定したよっ♡');
     };
@@ -1983,6 +2015,7 @@ function setMashiroBackground(input) {
 }
 function clearMashiroBackground() {
   localStorage.removeItem('mashiro_background_image');
+  localStorage.removeItem('mashiro_background_remote_name');
   applyMashiroBackground();
   showToast('背景画像を消したよっ♡');
 }

@@ -726,13 +726,20 @@ function setMashiroMoodAndSpeech(mood, text, options = {}) {
     const activeImgs = (typeof getCostumeImages === 'function' && activeCos)
       ? getCostumeImages(activeCos.id)
       : {};
-    const imgSrc = activeImgs[safeMood] || activeImgs.normal || '';
+    const localImgSrc = activeImgs[safeMood] || activeImgs.normal || '';
+    const imgSrc = (typeof getPreferredCostumeImage === 'function' && activeCos)
+      ? getPreferredCostumeImage(activeCos.id, safeMood, activeImgs)
+      : localImgSrc;
     const facePosKey = (activeCos && activeCos.facePos) || 'top';
     const objPos = (typeof FACE_POS_MAP !== 'undefined' && FACE_POS_MAP[facePosKey]) || 'center 15%';
 
     avatar.innerHTML = '';
-    if (imgSrc && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(imgSrc)) {
+    if (imgSrc && (typeof isDisplayableImageSrc === 'function' ? isDisplayableImageSrc(imgSrc) : /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(imgSrc))) {
       const imgEl = document.createElement('img');
+      imgEl.onerror = () => {
+        if (localImgSrc && imgEl.src !== localImgSrc) { imgEl.onerror = null; imgEl.src = localImgSrc; }
+        else if (typeof getDefaultMashiroSVG === 'function') { avatar.innerHTML = getDefaultMashiroSVG(safeMood, activeCos ? activeCos.theme : appData.theme); }
+      };
       imgEl.src = imgSrc;
       imgEl.alt = 'マシロ';
       imgEl.style.cssText = `width:100%;height:100%;object-fit:cover;object-position:${objPos};`;

@@ -50,8 +50,10 @@ function getActiveMoodImageSrc(moodKey) {
   const activeImgs = (typeof getCostumeImages === 'function' && activeCos)
     ? getCostumeImages(activeCos.id)
     : {};
-  const src = activeImgs[moodKey] || activeImgs.normal || '';
-  if (src && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(src)) {
+  const src = (typeof getPreferredCostumeImage === 'function' && activeCos)
+    ? getPreferredCostumeImage(activeCos.id, moodKey, activeImgs)
+    : (activeImgs[moodKey] || activeImgs.normal || '');
+  if (src && (typeof isDisplayableImageSrc === 'function' ? isDisplayableImageSrc(src) : /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(src))) {
     return src;
   }
   const mainImg = document.querySelector('#mashiroAvatarDisplay img');
