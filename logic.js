@@ -2090,4 +2090,95 @@ async function uploadBackgroundToServer(input) {
     showToast('⚠️ ' + err.message + '（端末内背景にしたよ）');
   }
 }
+// 端末内の全衣装・全表情（＋背景）をまとめてサーバーに置く
+let uploadAllImagesRunning = false;
+async function uploadAllImagesToServer() {
+  if (uploadAllImagesRunning) return;
+  const btn = document.getElementById('uploadAllImagesBtn');
+  const prog = document.getElementById('uploadAllImagesProgress');
+  const setProg = (t) => { if (prog) prog.textContent = t; };
+  if (!(localStorage.getItem('mashiro_sync_token') || '')) {
+    showToast('⚠️ 同期の合言葉が入ってないよ');
+    setProg('合言葉を入れてから押してね♡');
+    return;
+  }
+  uploadAllImagesRunning = true;
+  if (btn) btn.disabled = true;
+  try {
+    setProg('画像を集めてるよ…');
+    if (typeof MashiroImageDB !== 'undefined' && MashiroImageDB.ensureAllLoaded) {
+      await MashiroImageDB.ensureAllLoaded();
+    }
+    const moods = ['normal', 'happy', 'shy', 'love', 'proud', 'panic', 'worried', 'cry'];
+    const tasks = [];
+    const costumes = (Array.isArray(appData.costumes) && appData.costumes.length)
+      ? appData.costumes : [];
+    costumes.forEach((cos) => {
+      const imgs = (typeof getCostumeImages === 'function') ? (getCostumeImages(cos.id) || {}) : {};
+      moods.forEach((mood) => {
+        const src = imgs[mood];
+        if (src && typeof src === 'string' && src.startsWith('data:image/')) {
+          tasks.push({ kind: 'costume', costumeId: cos.id, mood, src,
+            label: `${cos.name || cos.id}・${mood}`,
+            path: `images/costumes/${cos.id}/${mood}.svg` });
+        }
+      });
+    });
+    // くすぐり専用の共通イラストも含める
+    const sharedKey = (typeof TICKLE_SHARED_IMAGE_KEY !== 'undefined') ? TICKLE_SHARED_IMAGE_KEY : '__tickle_shared__';
+    const sharedImgs = (typeof getCostumeImages === 'function') ? (getCostumeImages(sharedKey) || {}) : {};
+    moods.forEach((mood) => {
+      const src = sharedImgs[mood];
+      if (src && typeof src === 'string' && src.startsWith('data:image/')) {
+        tasks.push({ kind: 'costume', costumeId: sharedKey, mood, src,
+          label: `くすぐり専用・${mood}`,
+          path: `images/costumes/${sharedKey}/${mood}.svg` });
+      }
+    });
+    // 背景画像（端末内）
+    const bg = localStorage.getItem('mashiro_background_image') || '';
+    if (bg.startsWith('data:image/')) {
+      tasks.push({ kind: 'background', name: 'current', src: bg,
+        label: '背景画像', path: 'images/backgrounds/current.svg' });
+    }
+    if (!tasks.length) {
+      setProg('置ける画像が見つからなかったよ');
+      showToast('置ける画像がなかったよ');
+      return;
+    }
+    let done = 0, ok = 0, failed = 0;
+    setProg(`0 / ${tasks.length} 枚…`);
+    for (const t of tasks) {
+      try {
+        const converted = await dataUrlToHighQualitySvg(t.src);
+        await uploadProtectedImage(t.path, converted.svg);
+        if (t.kind === 'costume') registerRemoteCostumeImage(t.costumeId, t.mood);
+        else registerRemoteBackgroundImage(t.name, t.path);
+        ok++;
+      } catch (err) {
+        failed++;
+      }
+      done++;
+      setProg(`${done} / ${tasks.length} 枚（成功 ${ok} 枚${failed ? `・失敗 ${failed} 枚` : ''}）… ${t.label}`);
+    }
+    if (tasks.some(t => t.kind === 'background')) {
+      setMashiroRemoteBackground('current');
+      refreshRemoteBackgroundSelect();
+    }
+    if (typeof scheduleAutoSyncUpload === 'function') scheduleAutoSyncUpload();
+    if (typeof setMashiroMoodAndSpeech === 'function') {
+      setMashiroMoodAndSpeech(currentMood || 'normal', '', { skipChat: true });
+    }
+    setProg(`おわり♡ ${tasks.length} 枚中 ${ok} 枚をサーバーに置いたよ${failed ? `（失敗 ${failed} 枚）` : ''}`);
+    showToast(failed
+      ? `☁️ ${ok}枚置けたよ（失敗 ${failed}枚）`
+      : `☁️ 全部で${ok}枚、サーバーに置いたよっ♡`);
+  } catch (err) {
+    setProg('⚠️ ' + (err && err.message ? err.message : 'うまくいかなかったよ'));
+    showToast('⚠️ ' + (err && err.message ? err.message : 'うまくいかなかったよ'));
+  } finally {
+    uploadAllImagesRunning = false;
+    if (btn) btn.disabled = false;
+  }
+}
 document.addEventListener('DOMContentLoaded', () => { applyMashiroBackground(); refreshRemoteBackgroundSelect(); });

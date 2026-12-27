@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.27-19</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.27-20</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -745,6 +745,14 @@
           <label class="icon-btn" style="cursor:pointer;background:var(--pink-500);color:#fff;border-color:var(--pink-500);">☁️ 衣装画像をサーバーに置く<input type="file" accept="image/*" style="display:none;" onchange="uploadCostumeImageToServer(this)"></label>
           <span style="font-size:11px;color:var(--text-sub);">今着ている衣装の高画質版として、合言葉がないと見れない形で置くよ♡</span>
         </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;">
+          <button type="button" id="uploadAllImagesBtn" class="icon-btn" style="background:var(--pink-500);color:#fff;border-color:var(--pink-500);" onclick="uploadAllImagesToServer()">☁️ 全部サーバーに置く</button>
+          <span id="uploadAllImagesProgress" style="font-size:11px;color:var(--text-sub);"></span>
+        </div>
+        <p style="font-size:11px;color:var(--text-sub);margin:0 0 10px 0;line-height:1.5;">
+          端末内の全衣装・全表情と背景を、合言葉がないと見れない形でまとめてサーバーに置くよ♡
+          これは端末内の画像を置くものだから、元が圧縮済みの画像は画質はそのまま。画質が上がるのは、元々高画質な画像を選んだときだよ。
+        </p>
         <div class="img-slot-grid" id="mashiroImgSlots"></div>
 
         <div style="margin-top:16px;padding-top:14px;border-top:2px dashed var(--pink-200);">
@@ -1260,12 +1268,12 @@ document.addEventListener('pointerdown', (e) => {
   }
 });
 </script>
-<script src="data.js?v=2026122719"></script>
+<script src="data.js?v=2026122720"></script>
 <script src="memory.js?v=2026122719"></script>
 <script src="dialogue.js?v=202612431"></script>
 <script src="mashiro.js?v=2026122715"></script>
 <script src="tickle.js?v=202612431"></script>
-<script src="logic.js?v=2026122719"></script>
+<script src="logic.js?v=2026122720"></script>
 <script src="ui_mashiro.js?v=2026122715"></script>
 <script src="ui.js?v=2026122702"></script>
 <script src="live2d_controller.js?v=2026122711"></script>

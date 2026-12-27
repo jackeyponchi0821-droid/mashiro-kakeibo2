@@ -217,6 +217,28 @@ function fileToHighQualitySvg(file) {
     reader.readAsDataURL(file);
   });
 }
+// 端末内画像（data URL）を高画質WebP（幅1440程度・品質0.90）へ変換し、SVG埋め込みテキストにする
+// 元画像が圧縮済みなら画質は上がらない（そのままの画質で置く）。
+function dataUrlToHighQualitySvg(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onerror = () => reject(new Error('画像を開けなかったよ'));
+    img.onload = () => {
+      const scale = Math.min(1, 1440 / img.width);
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const out = canvas.toDataURL('image/webp', 0.90);
+      resolve({
+        width: w, height: h, dataUrl: out,
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><image width="${w}" height="${h}" href="${out}"/></svg>`
+      });
+    };
+    img.src = dataUrl;
+  });
+}
 // 合言葉を使ってWorker経由で非公開データリポジトリへ画像を保存する（PUT /image）
 async function uploadProtectedImage(path, svgText) {
   const token = localStorage.getItem('mashiro_sync_token') || '';
