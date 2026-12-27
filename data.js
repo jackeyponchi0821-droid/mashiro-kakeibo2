@@ -188,8 +188,8 @@ function registerRemoteBackgroundImage(name, path) {
   return reg;
 }
 function getSyncWorkerBase() {
-  const base = getSyncWorkerBase();
-  return base;
+  const saved = (localStorage.getItem('mashiro_sync_worker_url') || '').trim();
+  return (saved || 'https://mashiro-sync.jackey-ponchi-0821.workers.dev').replace(/\/$/, '');
 }
 // 画像ファイルを高画質WebP（幅1440程度・品質0.90）へ変換し、SVG埋め込みテキストにする
 function fileToHighQualitySvg(file) {
