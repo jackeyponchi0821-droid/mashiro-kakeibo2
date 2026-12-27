@@ -142,19 +142,112 @@ const REMOTE_COSTUME_IMAGES = {
 };
 // 背景：名前 -> データリポジトリ内のパス（例: 'room': 'images/backgrounds/room.svg'）
 const REMOTE_BACKGROUND_IMAGES = {};
+// アプリから「サーバーに置く」で追加した画像の登録簿（端末内＋同期で共有）
+const REMOTE_IMAGE_REGISTRY_KEY = 'mashiro_remote_image_registry';
+function loadRemoteImageRegistry() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(REMOTE_IMAGE_REGISTRY_KEY) || '{}');
+    return {
+      costumes: (raw && typeof raw.costumes === 'object' && raw.costumes) ? raw.costumes : {},
+      backgrounds: (raw && typeof raw.backgrounds === 'object' && raw.backgrounds) ? raw.backgrounds : {}
+    };
+  } catch (e) { return { costumes: {}, backgrounds: {} }; }
+}
+function saveRemoteImageRegistry(reg) {
+  try { localStorage.setItem(REMOTE_IMAGE_REGISTRY_KEY, JSON.stringify(reg || loadRemoteImageRegistry())); } catch (e) {}
+}
+function mergeRemoteImageRegistry(incoming) {
+  if (!incoming || typeof incoming !== 'object') return loadRemoteImageRegistry();
+  const reg = loadRemoteImageRegistry();
+  if (incoming.costumes && typeof incoming.costumes === 'object') {
+    Object.entries(incoming.costumes).forEach(([id, moods]) => {
+      if (!Array.isArray(moods)) return;
+      const set = new Set([...(reg.costumes[id] || []), ...moods.filter(m => typeof m === 'string')]);
+      reg.costumes[id] = [...set];
+    });
+  }
+  if (incoming.backgrounds && typeof incoming.backgrounds === 'object') {
+    Object.entries(incoming.backgrounds).forEach(([name, path]) => {
+      if (typeof path === 'string' && path.startsWith('images/backgrounds/')) reg.backgrounds[name] = path;
+    });
+  }
+  saveRemoteImageRegistry(reg);
+  return reg;
+}
+function registerRemoteCostumeImage(costumeId, mood) {
+  const reg = loadRemoteImageRegistry();
+  const set = new Set([...(reg.costumes[costumeId] || []), mood]);
+  reg.costumes[costumeId] = [...set];
+  saveRemoteImageRegistry(reg);
+  return reg;
+}
+function registerRemoteBackgroundImage(name, path) {
+  const reg = loadRemoteImageRegistry();
+  reg.backgrounds[name] = path;
+  saveRemoteImageRegistry(reg);
+  return reg;
+}
+function getSyncWorkerBase() {
+  const base = getSyncWorkerBase();
+  return base;
+}
+// 画像ファイルを高画質WebP（幅1440程度・品質0.90）へ変換し、SVG埋め込みテキストにする
+function fileToHighQualitySvg(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('画像を読めなかったよ'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('画像を開けなかったよ'));
+      img.onload = () => {
+        const scale = Math.min(1, 1440 / img.width);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/webp', 0.90);
+        resolve({
+          width: w, height: h, dataUrl,
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><image width="${w}" height="${h}" href="${dataUrl}"/></svg>`
+        });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+// 合言葉を使ってWorker経由で非公開データリポジトリへ画像を保存する（PUT /image）
+async function uploadProtectedImage(path, svgText) {
+  const token = localStorage.getItem('mashiro_sync_token') || '';
+  if (!token) throw new Error('同期の合言葉が入ってないよ');
+  if (!path || !path.startsWith('images/') || path.includes('..')) throw new Error('保存先がおかしいよ');
+  const res = await fetch(`${getSyncWorkerBase()}/image?path=${encodeURIComponent(path)}`, {
+    method: 'PUT',
+    headers: { 'X-Sync-Token': token, 'Content-Type': 'image/svg+xml' },
+    body: svgText
+  });
+  if (!res.ok) throw new Error('サーバーに置けなかったよ（' + res.status + '）');
+  delete protectedImageCache[path];
+  delete protectedImageReady[path];
+  return res.json().catch(() => ({ ok: true, path }));
+}
 const protectedImageCache = {}; // path -> Promise<blobUrl>
 const protectedImageReady = {}; // path -> blobUrl
 function isDisplayableImageSrc(src) {
   return typeof src === 'string' && (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(src) || /^blob:/.test(src));
 }
 function getProtectedImagePathForCostume(costumeId, mood) {
-  const moods = REMOTE_COSTUME_IMAGES[costumeId];
-  if (!moods || !moods.includes(mood)) return '';
+  const builtIn = REMOTE_COSTUME_IMAGES[costumeId] || [];
+  const registered = loadRemoteImageRegistry().costumes[costumeId] || [];
+  if (!builtIn.includes(mood) && !registered.includes(mood)) return '';
   return `images/costumes/${costumeId}/${mood}.svg`;
 }
 function getProtectedImagePathForBackground(name) {
   if (!name) return '';
   if (REMOTE_BACKGROUND_IMAGES[name]) return REMOTE_BACKGROUND_IMAGES[name];
+  const registered = loadRemoteImageRegistry().backgrounds[name];
+  if (registered) return registered;
   if (String(name).includes('/')) return String(name);
   return `images/backgrounds/${name}.svg`;
 }
@@ -163,8 +256,7 @@ function fetchProtectedImageBlobUrl(path) {
   if (protectedImageCache[path]) return protectedImageCache[path];
   const token = localStorage.getItem('mashiro_sync_token') || '';
   if (!token) return Promise.reject(new Error('no token'));
-  let base = (localStorage.getItem('mashiro_sync_worker_url') || 'https://mashiro-sync.jackey-ponchi-0821.workers.dev').replace(/\/$/, '');
-  if (base.endsWith('/sync')) base = base.slice(0, -5);
+  const base = getSyncWorkerBase();
   protectedImageCache[path] = fetch(`${base}/image?path=${encodeURIComponent(path)}`, {
     headers: { 'X-Sync-Token': token }
   }).then(async (res) => {

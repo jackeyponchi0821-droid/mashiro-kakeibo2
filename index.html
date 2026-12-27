@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.27-17</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.27-18</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -703,6 +703,11 @@
           <div class="form-group" style="margin-bottom:8px;">
             <input type="text" id="memSearchInput" class="input" placeholder="🔍 記憶を検索..." style="padding:6px 10px;font-size:12px;" oninput="renderMashiroEpisodesList()">
           </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <button type="button" class="icon-btn" onclick="organizeMashiroMemoryFromUi()">🧠 記憶を整理</button>
+            <button type="button" class="icon-btn" onclick="saveMemoryToServerFromUi()">☁️ 記憶をサーバーに置く</button>
+            <button type="button" class="icon-btn" onclick="loadMemoryFromServerFromUi()">☁️ サーバーから記憶を読む</button>
+          </div>
           <div id="mashiroEpisodesList" style="max-height:260px;overflow-y:auto;"></div>
         </div>
       </div>
@@ -715,6 +720,8 @@
           <span>👗 マシロの着せ替え＆表情イラスト設定</span>
           <button type="button" class="icon-btn" style="background:var(--pink-500);color:#fff;border-color:var(--pink-500);" onclick="openDressupModal()">👗 衣装・テーマ切替</button>
           <label class="icon-btn" style="cursor:pointer;">🖼️ 背景画像を設定<input type="file" accept="image/*" style="display:none;" onchange="setMashiroBackground(this)"></label>
+          <label class="icon-btn" style="cursor:pointer;background:var(--pink-500);color:#fff;border-color:var(--pink-500);">☁️ 背景をサーバーに置く<input type="file" accept="image/*" style="display:none;" onchange="uploadBackgroundToServer(this)"></label>
+          <select id="remoteBackgroundSelect" class="select" style="padding:6px 7px;font-size:11.5px;max-width:170px;" onchange="selectRemoteBackground(this)"><option value="">サーバー背景を選ぶ</option></select>
           <button type="button" class="icon-btn" onclick="clearMashiroBackground()">背景を消す</button>
         </h2>
         <div style="background:var(--pink-50);border:1.5px solid var(--pink-200);border-radius:12px;padding:8px 11px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
@@ -724,6 +731,20 @@
         <p style="font-size:12px;color:var(--text-sub);margin:0 0 10px 0;">
           今選んでいる衣装に対して、全8表情のイラストを登録できるよっ♡ 別の衣装に着替えたいときは右上の<b>「👗 衣装・テーマ切替」</b>から新しい衣装を追加してね♪
         </p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;">
+          <select id="serverUploadMood" class="select" style="padding:6px 7px;font-size:11.5px;">
+            <option value="normal">normal（通常）</option>
+            <option value="happy">happy（嬉しい）</option>
+            <option value="shy">shy（照れ）</option>
+            <option value="love">love（大好き）</option>
+            <option value="proud">proud（得意げ）</option>
+            <option value="panic">panic（あわあわ）</option>
+            <option value="worried">worried（心配）</option>
+            <option value="cry">cry（泣き）</option>
+          </select>
+          <label class="icon-btn" style="cursor:pointer;background:var(--pink-500);color:#fff;border-color:var(--pink-500);">☁️ 衣装画像をサーバーに置く<input type="file" accept="image/*" style="display:none;" onchange="uploadCostumeImageToServer(this)"></label>
+          <span style="font-size:11px;color:var(--text-sub);">今着ている衣装の高画質版として、合言葉がないと見れない形で置くよ♡</span>
+        </div>
         <div class="img-slot-grid" id="mashiroImgSlots"></div>
 
         <div style="margin-top:16px;padding-top:14px;border-top:2px dashed var(--pink-200);">
@@ -1239,12 +1260,12 @@ document.addEventListener('pointerdown', (e) => {
   }
 });
 </script>
-<script src="data.js?v=2026122717"></script>
-<script src="memory.js?v=202612431"></script>
+<script src="data.js?v=2026122718"></script>
+<script src="memory.js?v=2026122718"></script>
 <script src="dialogue.js?v=202612431"></script>
 <script src="mashiro.js?v=2026122715"></script>
 <script src="tickle.js?v=202612431"></script>
-<script src="logic.js?v=2026122717"></script>
+<script src="logic.js?v=2026122718"></script>
 <script src="ui_mashiro.js?v=2026122715"></script>
 <script src="ui.js?v=2026122702"></script>
 <script src="live2d_controller.js?v=2026122711"></script>

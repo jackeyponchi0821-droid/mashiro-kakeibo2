@@ -859,3 +859,97 @@ ${p.toneText}
 ・絵文字やハートは場面に合わせて自然に使う。
 ・返答は内容に合わせて短くも詳しくもする。簡単な雑談は簡潔に、相談や説明は必要な分だけ丁寧に。${coreMemoryBlock}${episodeBlock}${digestBlock}${autoLearnInstruction}`;
 }
+// =========================================================
+// 5. 記憶強化：整理（重複統合）＆サーバー保存・読み込み
+// サーバー側は合言葉必須の /memory（memory/mashiro-memory.json）
+// 既存の記憶は消さない。読み込みはマージのみ。
+// =========================================================
+function normalizeMemoryText(text) {
+  return String(text || '').normalize('NFKC').toLowerCase()
+    .replace(/[\s、。！？!?「」『』（）()・♡♪💖]/g, '');
+}
+// 重複した記憶を1件にまとめ、重要度・ピン留め・新しい日付を残す
+async function organizeMashiroMemory() {
+  const before = mashiroEpisodesCache.length;
+  const byKey = new Map();
+  mashiroEpisodesCache.forEach(ep => {
+    if (!ep || !ep.text) return;
+    const key = (ep.category || '') + '|' + normalizeMemoryText(ep.text);
+    const existing = byKey.get(key);
+    if (!existing) { byKey.set(key, { ...ep }); return; }
+    existing.importance = Math.max(existing.importance || 3, ep.importance || 3);
+    existing.pinned = Boolean(existing.pinned || ep.pinned);
+    existing.createdAt = Math.min(existing.createdAt || Date.now(), ep.createdAt || Date.now());
+    existing.updatedAt = Math.max(existing.updatedAt || 0, ep.updatedAt || 0);
+    if (String(ep.text).length > String(existing.text).length) existing.text = ep.text;
+  });
+  const organized = [...byKey.values()];
+  await MashiroMemoryDB.replaceAllEpisodes(organized);
+  return { before, after: organized.length, merged: before - organized.length };
+}
+async function organizeMashiroMemoryFromUi() {
+  try {
+    const r = await organizeMashiroMemory();
+    if (typeof renderMashiroEpisodesList === 'function') renderMashiroEpisodesList();
+    if (typeof scheduleAutoSyncUpload === 'function') scheduleAutoSyncUpload();
+    showToast(r.merged > 0
+      ? `🧠 記憶を整理したよっ♡ ${r.before}件→${r.after}件`
+      : `🧠 重複はなかったよっ♡ ${r.after}件`);
+  } catch (err) { showToast('⚠️ 記憶の整理に失敗しちゃった…'); }
+}
+function getMemoryServerConfig() {
+  const token = localStorage.getItem('mashiro_sync_token') || '';
+  if (!token) throw new Error('同期の合言葉が入ってないよ');
+  const base = (typeof getSyncWorkerBase === 'function')
+    ? getSyncWorkerBase()
+    : 'https://mashiro-sync.jackey-ponchi-0821.workers.dev';
+  return { token, base };
+}
+// 記憶をサーバー（memory/mashiro-memory.json）へ保存する
+async function saveMemoryToServer() {
+  const { token, base } = getMemoryServerConfig();
+  await organizeMashiroMemory();
+  const bundle = MashiroMemoryDB.exportMemoryBundle();
+  const res = await fetch(`${base}/memory`, {
+    method: 'PUT',
+    headers: { 'X-Sync-Token': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: bundle })
+  });
+  if (!res.ok) throw new Error('記憶をサーバーに置けなかったよ（' + res.status + '）');
+  return res.json().catch(() => ({ ok: true }));
+}
+// サーバーの記憶を読み込み、端末内の記憶へマージする（消さない）
+async function loadMemoryFromServer() {
+  const { token, base } = getMemoryServerConfig();
+  const res = await fetch(`${base}/memory`, { headers: { 'X-Sync-Token': token } });
+  if (!res.ok) throw new Error('サーバーの記憶を読めなかったよ（' + res.status + '）');
+  const payload = await res.json();
+  const bundle = payload && payload.data ? payload.data : payload;
+  if (!bundle || !Array.isArray(bundle.episodes)) return { added: 0, total: mashiroEpisodesCache.length };
+  const known = new Set(mashiroEpisodesCache.map(ep =>
+    (ep.category || '') + '|' + normalizeMemoryText(ep.text)));
+  const fresh = bundle.episodes.filter(ep => ep && ep.text &&
+    !known.has((ep.category || '') + '|' + normalizeMemoryText(ep.text)));
+  if (fresh.length > 0) {
+    await MashiroMemoryDB.replaceAllEpisodes([...mashiroEpisodesCache, ...fresh]);
+    await organizeMashiroMemory();
+  }
+  return { added: fresh.length, total: mashiroEpisodesCache.length };
+}
+async function saveMemoryToServerFromUi() {
+  try {
+    showToast('☁️ 記憶をサーバーに置いてるよ…');
+    await saveMemoryToServer();
+    if (typeof renderMashiroEpisodesList === 'function') renderMashiroEpisodesList();
+    showToast('☁️ 記憶をサーバーに置いたよっ♡');
+  } catch (err) { showToast('⚠️ ' + err.message); }
+}
+async function loadMemoryFromServerFromUi() {
+  try {
+    const r = await loadMemoryFromServer();
+    if (typeof renderMashiroEpisodesList === 'function') renderMashiroEpisodesList();
+    showToast(r.added > 0
+      ? `🧠 サーバーから記憶を${r.added}件思い出したよっ♡`
+      : '🧠 サーバーの記憶は全部覚えてたよっ♡');
+  } catch (err) { showToast('⚠️ ' + err.message); }
+}

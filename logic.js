@@ -1662,14 +1662,19 @@ async function buildFullBackupPayload(options = {}) {
     aiSettings,
     mashiroMemory,
     learnedSubcatDict: learnedDict,
+    remoteImageRegistry: (typeof loadRemoteImageRegistry === 'function') ? loadRemoteImageRegistry() : { costumes: {}, backgrounds: {} },
     costumeImages: (() => {
       const all = { ...costumeImagesCache, ...allCostumeImgs };
       const id = appData.activeCostumeId;
       if (!id || !all[id]) return {};
       const map = { ...all[id] };
       // 同期時はサーバー配信済みの表情を外して軽くする（端末内の既存画像は消さない）
-      if (options.lightImages && typeof REMOTE_COSTUME_IMAGES !== 'undefined' && REMOTE_COSTUME_IMAGES[id]) {
-        REMOTE_COSTUME_IMAGES[id].forEach(mood => { delete map[mood]; });
+      if (options.lightImages) {
+        const serverMoods = new Set([
+          ...((typeof REMOTE_COSTUME_IMAGES !== 'undefined' && REMOTE_COSTUME_IMAGES[id]) || []),
+          ...(((typeof loadRemoteImageRegistry === 'function') ? loadRemoteImageRegistry().costumes[id] : null) || [])
+        ]);
+        serverMoods.forEach(mood => { delete map[mood]; });
       }
       return { [id]: map };
     })(),
@@ -1697,13 +1702,16 @@ async function applyFullBackupPayload(parsed) {
   const rawAiSettings = (parsed.aiSettings && typeof parsed.aiSettings === 'object') ? parsed.aiSettings : null;
   const rawMashiroMemory = (parsed.mashiroMemory && typeof parsed.mashiroMemory === 'object') ? parsed.mashiroMemory : null;
   const rawLearnedDict = (parsed.learnedSubcatDict && typeof parsed.learnedSubcatDict === 'object') ? parsed.learnedSubcatDict : null;
+  const rawRemoteRegistry = (parsed.remoteImageRegistry && typeof parsed.remoteImageRegistry === 'object') ? parsed.remoteImageRegistry : null;
   delete parsed.costumeImages;
   delete parsed.aiSettings;
   delete parsed.mashiroMemory;
   delete parsed.learnedSubcatDict;
+  delete parsed.remoteImageRegistry;
   delete parsed.syncedAt;
   appData = migrateAppData(parsed);
   if (rawLearnedDict) saveLearnedSubcatDict(rawLearnedDict);
+  if (rawRemoteRegistry && typeof mergeRemoteImageRegistry === 'function') mergeRemoteImageRegistry(rawRemoteRegistry);
   if (rawAiSettings) {
     try {
       if (rawAiSettings.proxyUrl) localStorage.setItem('mashiro_ai_proxy_url', String(rawAiSettings.proxyUrl).trim().replace(/\/$/, ''));
@@ -2020,4 +2028,66 @@ function clearMashiroBackground() {
   applyMashiroBackground();
   showToast('背景画像を消したよっ♡');
 }
-document.addEventListener('DOMContentLoaded', applyMashiroBackground);
+function refreshRemoteBackgroundSelect() {
+  const sel = document.getElementById('remoteBackgroundSelect');
+  if (!sel || typeof loadRemoteImageRegistry !== 'function') return;
+  const reg = loadRemoteImageRegistry();
+  const current = localStorage.getItem('mashiro_background_remote_name') || '';
+  sel.innerHTML = '<option value="">サーバー背景を選ぶ</option>' +
+    Object.keys(reg.backgrounds).sort().map(name =>
+      `<option value="${name.replace(/"/g, '&quot;')}"${name === current ? ' selected' : ''}>${name}</option>`).join('');
+}
+function selectRemoteBackground(sel) {
+  const name = sel && sel.value;
+  if (!name) return;
+  setMashiroRemoteBackground(name);
+  showToast('🖼️ サーバー背景にしたよっ♡');
+}
+// 衣装画像をサーバーに置く（今着ている衣装＋選んだ表情）
+async function uploadCostumeImageToServer(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const moodEl = document.getElementById('serverUploadMood');
+  const mood = (moodEl && moodEl.value) || currentMood || 'normal';
+  const costumeId = appData.activeCostumeId;
+  try {
+    showToast('☁️ サーバーに置いてるよ…');
+    const converted = await fileToHighQualitySvg(file);
+    const path = `images/costumes/${costumeId}/${mood}.svg`;
+    await uploadProtectedImage(path, converted.svg);
+    registerRemoteCostumeImage(costumeId, mood);
+    if (typeof scheduleAutoSyncUpload === 'function') scheduleAutoSyncUpload();
+    setMashiroMoodAndSpeech(mood, '', { skipChat: true });
+    showToast('☁️ 高画質でサーバーに置いたよっ♡');
+  } catch (err) {
+    showToast('⚠️ ' + err.message + '（端末内の画像のままだよ）');
+  }
+}
+// 背景画像をサーバーに置く。失敗したら端末内背景として設定する
+async function uploadBackgroundToServer(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const nameInput = prompt('サーバー背景の名前を入れてね（英数字と-と_）', 'background');
+  if (nameInput === null) return;
+  const name = String(nameInput || 'background').trim().replace(/[^A-Za-z0-9_-]/g, '_') || 'background';
+  try {
+    showToast('☁️ サーバーに置いてるよ…');
+    const converted = await fileToHighQualitySvg(file);
+    const path = `images/backgrounds/${name}.svg`;
+    await uploadProtectedImage(path, converted.svg);
+    registerRemoteBackgroundImage(name, path);
+    setMashiroRemoteBackground(name);
+    refreshRemoteBackgroundSelect();
+    if (typeof scheduleAutoSyncUpload === 'function') scheduleAutoSyncUpload();
+    showToast('☁️ 背景を高画質でサーバーに置いたよっ♡');
+  } catch (err) {
+    // 失敗時は端末内背景に戻す
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    setMashiroBackground({ files: dt.files, value: '' });
+    showToast('⚠️ ' + err.message + '（端末内背景にしたよ）');
+  }
+}
+document.addEventListener('DOMContentLoaded', () => { applyMashiroBackground(); refreshRemoteBackgroundSelect(); });
