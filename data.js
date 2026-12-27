@@ -135,10 +135,8 @@ let costumeImagesCache = {};
 
 // サーバー配信の高画質衣装・背景画像（非公開リポジトリ由来のCloudflare Pages配信）
 // 画像が読めない場合は従来の端末内画像へフォールバックする。
-const REMOTE_IMAGE_BASE = 'https://mashiro-kakeibo-private.pages.dev';
-const REMOTE_COSTUME_IMAGES = {
-  'cos_1796456310559_s998': ['happy', 'love', 'proud', 'panic', 'worried', 'cry']
-};
+const REMOTE_IMAGE_BASE = ''; // 公開URL配信は停止（合言葉保護できるまで使わない）
+const REMOTE_COSTUME_IMAGES = {};
 const REMOTE_BACKGROUND_IMAGES = {};
 function isDisplayableImageSrc(src) {
   return typeof src === 'string' && (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(src) || /^https:\/\//.test(src));
