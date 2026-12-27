@@ -133,28 +133,74 @@ function getDefaultCostumes() {
 
 let costumeImagesCache = {};
 
-// サーバー配信の高画質衣装・背景画像（非公開リポジトリ由来のCloudflare Pages配信）
-// 画像が読めない場合は従来の端末内画像へフォールバックする。
-const REMOTE_IMAGE_BASE = ''; // 公開URL配信は停止（合言葉保護できるまで使わない）
-const REMOTE_COSTUME_IMAGES = {};
+// サーバー配信の高画質衣装・背景画像（合言葉保護）
+// 非公開データリポジトリの画像を、同期Workerの GET /image?path=... から
+// X-Sync-Token（同期の合言葉）付きで取得し、Blob URL化して表示する。
+// 合言葉未設定・取得失敗時は従来の端末内画像へフォールバックする。
+const REMOTE_COSTUME_IMAGES = {
+  'cos_1796456310559_s998': ['happy', 'love', 'proud', 'panic', 'worried', 'cry']
+};
+// 背景：名前 -> データリポジトリ内のパス（例: 'room': 'images/backgrounds/room.svg'）
 const REMOTE_BACKGROUND_IMAGES = {};
+const protectedImageCache = {}; // path -> Promise<blobUrl>
+const protectedImageReady = {}; // path -> blobUrl
 function isDisplayableImageSrc(src) {
-  return typeof src === 'string' && (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(src) || /^https:\/\//.test(src));
+  return typeof src === 'string' && (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(src) || /^blob:/.test(src));
 }
-function getRemoteCostumeImageUrl(costumeId, mood) {
+function getProtectedImagePathForCostume(costumeId, mood) {
   const moods = REMOTE_COSTUME_IMAGES[costumeId];
   if (!moods || !moods.includes(mood)) return '';
-  return `${REMOTE_IMAGE_BASE}/assets/costumes/${encodeURIComponent(costumeId)}/${encodeURIComponent(mood)}.svg`;
+  return `images/costumes/${costumeId}/${mood}.svg`;
+}
+function getProtectedImagePathForBackground(name) {
+  if (!name) return '';
+  if (REMOTE_BACKGROUND_IMAGES[name]) return REMOTE_BACKGROUND_IMAGES[name];
+  if (String(name).includes('/')) return String(name);
+  return `images/backgrounds/${name}.svg`;
+}
+function fetchProtectedImageBlobUrl(path) {
+  if (!path) return Promise.reject(new Error('no path'));
+  if (protectedImageCache[path]) return protectedImageCache[path];
+  const token = localStorage.getItem('mashiro_sync_token') || '';
+  if (!token) return Promise.reject(new Error('no token'));
+  let base = (localStorage.getItem('mashiro_sync_worker_url') || 'https://mashiro-sync.jackey-ponchi-0821.workers.dev').replace(/\/$/, '');
+  if (base.endsWith('/sync')) base = base.slice(0, -5);
+  protectedImageCache[path] = fetch(`${base}/image?path=${encodeURIComponent(path)}`, {
+    headers: { 'X-Sync-Token': token }
+  }).then(async (res) => {
+    if (!res.ok) throw new Error('image fetch ' + res.status);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    protectedImageReady[path] = url;
+    return url;
+  }).catch((err) => {
+    delete protectedImageCache[path];
+    throw err;
+  });
+  return protectedImageCache[path];
+}
+function getRemoteCostumeImageUrl(costumeId, mood) {
+  const path = getProtectedImagePathForCostume(costumeId, mood);
+  return path ? (protectedImageReady[path] || '') : '';
 }
 function getRemoteBackgroundImageUrl(name) {
-  const path = REMOTE_BACKGROUND_IMAGES[name];
-  return path ? `${REMOTE_IMAGE_BASE}/${path}` : '';
+  const path = getProtectedImagePathForBackground(name);
+  return path ? (protectedImageReady[path] || '') : '';
 }
 function getPreferredCostumeImage(costumeId, mood, localMap) {
-  const remote = getRemoteCostumeImageUrl(costumeId, mood);
-  if (remote) return remote;
   const local = localMap || {};
-  return local[mood] || local.normal || '';
+  const localSrc = local[mood] || local.normal || '';
+  const path = getProtectedImagePathForCostume(costumeId, mood);
+  if (!path) return localSrc;
+  if (protectedImageReady[path]) return protectedImageReady[path];
+  // 合言葉で高画質版を取得できたら、表示中なら差し替える。失敗時は端末内画像のまま。
+  fetchProtectedImageBlobUrl(path).then(() => {
+    if (typeof currentMood !== 'undefined' && currentMood === mood &&
+        typeof setMashiroMoodAndSpeech === 'function') {
+      setMashiroMoodAndSpeech(mood, '', { skipChat: true });
+    }
+  }).catch(() => {});
+  return localSrc;
 }
 let isImageDBLoaded = false;
 

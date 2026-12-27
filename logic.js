@@ -1975,16 +1975,17 @@ function applyMashiroBackground() {
   if (!layer) return;
   const localImg = localStorage.getItem('mashiro_background_image') || '';
   const remoteName = localStorage.getItem('mashiro_background_remote_name') || '';
-  const remoteUrl = (remoteName && typeof getRemoteBackgroundImageUrl === 'function')
-    ? getRemoteBackgroundImageUrl(remoteName) : '';
-  if (remoteUrl) {
-    const probe = new Image();
-    probe.onload = () => { layer.style.backgroundImage = `url(${remoteUrl})`; };
-    probe.onerror = () => { layer.style.backgroundImage = localImg ? `url(${localImg})` : ''; };
-    probe.src = remoteUrl;
-    return;
-  }
+  // まず端末内背景を表示し、合言葉でサーバー背景が取れたら差し替える
   layer.style.backgroundImage = localImg ? `url(${localImg})` : '';
+  if (remoteName && typeof fetchProtectedImageBlobUrl === 'function' &&
+      typeof getProtectedImagePathForBackground === 'function') {
+    const path = getProtectedImagePathForBackground(remoteName);
+    fetchProtectedImageBlobUrl(path).then((url) => {
+      if ((localStorage.getItem('mashiro_background_remote_name') || '') === remoteName) {
+        layer.style.backgroundImage = `url(${url})`;
+      }
+    }).catch(() => {});
+  }
 }
 function setMashiroRemoteBackground(name) {
   if (name) localStorage.setItem('mashiro_background_remote_name', String(name));
