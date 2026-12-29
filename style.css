@@ -2131,3 +2131,29 @@ html[data-theme="stealth"] .bottom-nav, body.stealth-mode .bottom-nav {
 @media (prefers-reduced-motion: reduce) {
   #tab-chat .mashiro-avatar img, .mashiro-zoom-stage img { animation: none; }
 }
+
+/* 家計サマリー見やすさ強化 v2026.12.29-07 */
+.kpi-box.kpi-wide { grid-column: span 2; }
+@media (min-width: 640px) {
+  .kpi-box.kpi-wide { grid-column: span 2; }
+}
+.kpi-value-big { font-size: 30px; line-height: 1.15; }
+.kpi-budget-bar {
+  height: 8px; border-radius: 999px; margin-top: 8px;
+  background: rgba(255,255,255,0.35); overflow: hidden;
+}
+.kpi-budget-bar-fill {
+  height: 100%; border-radius: 999px; background: #fff;
+  transition: width 0.4s ease;
+}
+.kpi-budget-bar-fill.over { background: #ffe08a; }
+.kpi-budget-status {
+  display: flex; justify-content: space-between; gap: 8px;
+  margin-top: 5px; font-size: 12px; font-weight: 800; color: #fff;
+}
+.kpi-mini-rows { margin-top: 6px; display: grid; gap: 3px; }
+.kpi-mini-rows > div {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-size: 11px; color: var(--text-sub);
+}
+.kpi-mini-rows b { color: var(--text); font-size: 12px; white-space: nowrap; }

@@ -362,40 +362,67 @@ function renderHomeKPIs(m) {
   const bonusNote = m.bonusAmount > 0 ? `<div style="font-size:10px;opacity:0.92;margin-top:2px;">※賞与 ${fmtYen(m.bonusAmount)} は別枠保管</div>` : '';
   const ptSubNote = m.rakutenPointUsedTotal > 0 ? `＋PT ${fmtYen(m.rakutenPointUsedTotal)} ／ ` : '／ ';
 
+  const unpaidTotal = (m.fixedUnpaidTotal || 0) + (m.scheduledSubsUnpaidTotal || 0);
+  const actualTotal = m.totalExpenseConfirmed + unpaidTotal;
+  const budgetTotal = m.totalExpenseProjected;
+  const budgetDiff = budgetTotal - actualTotal;
+  const budgetUsedPct = budgetTotal > 0 ? Math.round((actualTotal / budgetTotal) * 100) : 0;
+  const budgetBarPct = Math.max(0, Math.min(100, budgetUsedPct));
+  const creditFuture = Math.max(0, m.creditProjected - m.creditConfirmed);
+
   const formulaText = m.isActualOverProjected
-    ? `通常収入 ${fmtYen(m.regularIncomeTotal)} − 実際の支出 ${fmtYen(m.totalExpenseConfirmed)}`
-    : `通常収入 ${fmtYen(m.regularIncomeTotal)} − 予算合計 ${fmtYen(m.totalExpenseProjected)}`;
+    ? `通常収入 ${fmtYen(m.regularIncomeTotal)} − 実際の支出 ${fmtYen(actualTotal)}`
+    : `通常収入 ${fmtYen(m.regularIncomeTotal)} − 予算合計 ${fmtYen(budgetTotal)}`;
+
+  const budgetStatusText = m.isActualOverProjected
+    ? `⚠️ 予算を ${fmtYen(Math.abs(budgetDiff))} 超えてるよ`
+    : `✅ 予算まであと ${fmtYen(budgetDiff)}`;
 
   const kpiTopLabel = m.isActualOverProjected
     ? `${isStealth ? '💰' : '💖'} 残り使えるお金（実際の支出で計算中）`
     : `${isStealth ? '💰' : '💖'} 残り使えるお金（予算で計算中）`;
 
   grid.innerHTML = `
-    <div class="kpi-box highlight tappable" onclick="openRemainingDetailModal()">
+    <div class="kpi-box highlight tappable kpi-wide" onclick="openRemainingDetailModal()">
       <div class="kpi-label">${kpiTopLabel} ▸</div>
-      <div class="kpi-value">${fmtYen(m.remainingTotal)}</div>
+      <div class="kpi-value kpi-value-big">${fmtYen(m.remainingTotal)}</div>
       <div class="dual-pill-box">
         ${formulaText}
+      </div>
+      <div class="kpi-budget-bar" aria-label="予算の使用率 ${budgetUsedPct}%">
+        <div class="kpi-budget-bar-fill${m.isActualOverProjected ? ' over' : ''}" style="width:${budgetBarPct}%"></div>
+      </div>
+      <div class="kpi-budget-status">
+        <span>${budgetStatusText}</span>
+        <span>予算の${budgetUsedPct}%</span>
       </div>
       ${bonusNote}
     </div>
 
-    <div class="kpi-box tappable" onclick="openRakutenDetailModal()">
-      <div class="kpi-label">📱 楽天ペイ 実質残高 ▸</div>
-      <div class="kpi-value" style="color:${rakutenColor};">${fmtYen(m.rakutenBalance)}</div>
-      <div class="kpi-sub">使用済 ${fmtYen(m.rakutenSpentConfirmed)} ${ptSubNote}枠 ${fmtYen(m.rakutenAvailable)}</div>
-    </div>
-
     <div class="kpi-box tappable" onclick="openExpenseBreakdownModal()">
-      <div class="kpi-label">🧾 今月の支出（確定済）▸</div>
-      <div class="kpi-value">${fmtYen(m.totalExpenseConfirmed)}</div>
-      <div class="kpi-sub">見込合計 ${fmtYen(m.totalExpenseProjected)}（タップで詳細）</div>
+      <div class="kpi-label">🧾 実際の支出（確定済＋未払い）▸</div>
+      <div class="kpi-value">${fmtYen(actualTotal)}</div>
+      <div class="kpi-mini-rows">
+        <div><span>確定済</span><b>${fmtYen(m.totalExpenseConfirmed)}</b></div>
+        <div><span>未払い</span><b>${fmtYen(unpaidTotal)}</b></div>
+        <div><span>予算合計</span><b>${fmtYen(budgetTotal)}</b></div>
+      </div>
     </div>
 
     <div class="kpi-box tappable" onclick="openCreditCardDetailModal()">
       <div class="kpi-label">💳 クレカ請求見込 ▸</div>
       <div class="kpi-value" style="color:var(--blue);">${fmtYen(m.creditProjected)}</div>
-      <div class="kpi-sub">確定 ${fmtYen(m.creditConfirmed)}（チャージ込・タップで明細）</div>
+      <div class="kpi-mini-rows">
+        <div><span>確定</span><b>${fmtYen(m.creditConfirmed)}</b></div>
+        <div><span>これから増える分</span><b>${fmtYen(creditFuture)}</b></div>
+      </div>
+      <div class="kpi-sub">チャージ込・タップで明細</div>
+    </div>
+
+    <div class="kpi-box tappable kpi-wide" onclick="openRakutenDetailModal()">
+      <div class="kpi-label">📱 楽天ペイ 実質残高 ▸</div>
+      <div class="kpi-value" style="color:${rakutenColor};">${fmtYen(m.rakutenBalance)}</div>
+      <div class="kpi-sub">使用済 ${fmtYen(m.rakutenSpentConfirmed)} ${ptSubNote}枠 ${fmtYen(m.rakutenAvailable)}</div>
     </div>
   `;
 }
@@ -1584,9 +1611,9 @@ function openRemainingDetailModal() {
       <div>実際の支出（確定済＋未払い）：${fmtYen(m.totalExpenseConfirmed + m.fixedUnpaidTotal + m.scheduledSubsUnpaidTotal)}</div>
       <hr style="margin:10px 0;">
       ${over
-        ? `<div style="font-weight:800;color:var(--red);">実際の支出が予算合計を上回っているため</div><div>通常収入 ${fmtYen(m.regularIncomeTotal)} − 実際の支出 ${fmtYen(m.totalExpenseConfirmed)} ＝ <b>${fmtYen(m.remainingTotal)}</b></div>`
+        ? `<div style="font-weight:800;color:var(--red);">実際の支出が予算合計を上回っているため</div><div>通常収入 ${fmtYen(m.regularIncomeTotal)} − 実際の支出 ${fmtYen(m.totalExpenseConfirmed + m.fixedUnpaidTotal + m.scheduledSubsUnpaidTotal)} ＝ <b>${fmtYen(m.remainingTotal)}</b></div>`
         : `<div style="font-weight:800;color:var(--mint);">予算の範囲内のため</div><div>通常収入 ${fmtYen(m.regularIncomeTotal)} − 予算合計 ${fmtYen(m.totalExpenseProjected)} ＝ <b>${fmtYen(m.remainingTotal)}</b></div>`}
-      <div style="margin-top:8px;font-size:12px;opacity:0.85;">現時点の手元確定残：${fmtYen(m.realCashRemaining)}${m.bonusAmount>0?`<br>※賞与 ${fmtYen(m.bonusAmount)} は別枠保管`:''}</div>
+      <div style="margin-top:8px;font-size:12px;opacity:0.85;">通常収入 − 確定済支出（未払いを引く前）：${fmtYen(m.realCashRemaining)}${m.bonusAmount>0?`<br>※賞与 ${fmtYen(m.bonusAmount)} は別枠保管`:''}</div>
     </div>`;
   let modal=document.getElementById('remainingDetailModal');
   if(!modal){document.body.insertAdjacentHTML('beforeend',`<div id="remainingDetailModal" class="overlay" onclick="closeModalOnBg(event,'remainingDetailModal')"><div class="modal" style="max-width:480px;"><div id="remainingDetailBody"></div><button class="btn btn-primary" style="margin-top:8px;" onclick="closeModal('remainingDetailModal')">閉じる</button></div></div>`);modal=document.getElementById('remainingDetailModal');}
