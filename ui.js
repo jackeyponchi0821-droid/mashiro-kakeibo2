@@ -2418,7 +2418,7 @@ async function renderExportTab() {
   }
 }
 
-// ===== PINロック ＆ ステルス解除画面 =====
+// ===== PINロック画面 =====
 function openLockModal() {
   document.getElementById('passcodeInput').value = appData.passcode || '';
   const stealthInp = document.getElementById('stealthPasscodeInput');
@@ -2441,13 +2441,13 @@ function savePasscode() {
   updateLockButtonLabel();
 
   if (val && stealthVal) {
-    showToast('🔒 起動ロック＆ステルス解除パスを設定したよっ！');
+    showToast('🔒 パスコードを設定しました');
   } else if (val) {
-    showToast('🔒 アプリ起動時の4桁ロックを設定したよっ！');
+    showToast('🔒 パスコードを設定しました');
   } else if (stealthVal) {
-    showToast('🎀 ステルス解除時の4桁パスを設定したよっ！');
+    showToast('🔒 パスコードを設定しました');
   } else {
-    showToast('🔓 すべてのロックを解除したよっ！');
+    showToast('🔓 パスコード設定を解除しました');
   }
 }
 

@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.29-09</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.29-10</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -1247,17 +1247,17 @@
 
 <div id="lockModal" class="overlay" onclick="closeModalOnBg(event, 'lockModal')">
   <div class="modal">
-    <h3 class="card-title"><span>🔒 秘密の4桁パスコード設定</span></h3>
+    <h3 class="card-title"><span>🔒 パスコード設定</span></h3>
     <p style="font-size:12px;color:var(--text-sub);margin:0 0 10px 0;line-height:1.5;">
-      「アプリ起動時」と「標準表示（ステルス）から戻る時」それぞれに別の4桁を設定できます（解除したい項目は空欄で保存）。
+      4桁のパスコードを2つまで設定できます（設定しない項目は空欄で保存）。
     </p>
     <div class="form-group">
-      <label class="form-label">📱 ① アプリ起動時のロック番号（4桁・任意）</label>
-      <input type="password" inputmode="numeric" maxlength="4" id="passcodeInput" class="input" placeholder="例：1234（空欄なら起動ロックなし）">
+      <label class="form-label">🔒 ① パスコード1（4桁・任意）</label>
+      <input type="password" inputmode="numeric" maxlength="4" id="passcodeInput" class="input" placeholder="4桁の数字（空欄なら設定なし）">
     </div>
     <div class="form-group">
-      <label class="form-label">🎀 ② ステルスモード解除時の番号（4桁・任意）</label>
-      <input type="password" inputmode="numeric" maxlength="4" id="stealthPasscodeInput" class="input" placeholder="例：0821（空欄なら確認なし）">
+      <label class="form-label">🔒 ② パスコード2（4桁・任意）</label>
+      <input type="password" inputmode="numeric" maxlength="4" id="stealthPasscodeInput" class="input" placeholder="4桁の数字（空欄なら設定なし）">
     </div>
     <div style="display:flex;gap:8px;">
       <button class="btn btn-primary" onclick="savePasscode()">設定を保存</button>
@@ -1309,7 +1309,7 @@ document.addEventListener('pointerdown', (e) => {
 <script src="tickle.js?v=202612431"></script>
 <script src="logic.js?v=2026122721"></script>
 <script src="ui_mashiro.js?v=2026122715"></script>
-<script src="ui.js?v=2026122909"></script>
+<script src="ui.js?v=2026122910"></script>
 <script src="live2d_controller.js?v=2026122906"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 </body>
