@@ -2591,7 +2591,7 @@ function testFishVoice() {
   mashiroVoiceOn = true;
   const presetName = getFishVoicePresetName(getFishVoiceId());
   if (typeof showToast === 'function') showToast('🎙️ ' + (presetName || '標準の声') + 'でテストするよっ♡');
-  speakMashiroText('おかえり、だいきくん。今日もお疲れ様だよ。ボクはずっと待ってたよ');
+  speakMashiroText('おかえり、だいきくん');
 }
 
 function stopFishVoice() {
@@ -2632,14 +2632,47 @@ function speakWithBrowserVoice(clean) {
   window.speechSynthesis.speak(utter);
 }
 
-async function speakWithFishVoice(clean, seq) {
+function splitFishSpeechChunks(text) {
+  // 長い返事を一度に作らせると最初の声までが遅いので、文ごとに分けて順に喋る
+  const parts = String(text).match(/[^。！？!?]+[。！？!?]?/g) || [String(text)];
+  const chunks = [];
+  let cur = '';
+  for (const part of parts) {
+    const piece = part.trim();
+    if (!piece) continue;
+    if (cur && (cur + piece).length > 60) { chunks.push(cur); cur = piece; }
+    else cur += piece;
+    while (cur.length > 80) { chunks.push(cur.slice(0, 80)); cur = cur.slice(80); }
+  }
+  if (cur) chunks.push(cur);
+  return chunks.length ? chunks : [String(text).slice(0, 80)];
+}
+
+async function speakWithFishVoice(clean, seq, restChunks) {
+  restChunks = restChunks || [];
+  const speakRestOrListen = () => {
+    if (seq !== mashiroSpeechSeq) return;
+    if (restChunks.length && mashiroVoiceOn) {
+      setFishVoiceStatus('Fish Audioで声を作ってるよ…');
+      speakWithFishVoice(restChunks[0], seq, restChunks.slice(1));
+    } else {
+      mashiroSpeaking = false;
+      startMashiroListening();
+    }
+  };
   const apiKey = getFishApiKey();
   const voiceId = getFishVoiceId();
   const controller = ('AbortController' in window) ? new AbortController() : null;
   mashiroFishAbort = controller;
-  const timer = controller ? setTimeout(() => { try { controller.abort(); } catch (e) {} }, 25000) : null;
+  let fishTimedOut = false;
+  const startedAt = Date.now();
+  const elapsedTimer = setInterval(() => {
+    if (seq === mashiroSpeechSeq) setFishVoiceStatus('Fish Audioで声を作ってるよ…（' + Math.round((Date.now() - startedAt) / 1000) + '秒）');
+  }, 1000);
+  // 12秒で打ち切る。ヘッダーが返った後も本文の受信完了までタイマーを止めない
+  const timer = controller ? setTimeout(() => { fishTimedOut = true; try { controller.abort(); } catch (e) {} }, 12000) : null;
   try {
-    const body = { text: clean.slice(0, 500), format: 'mp3' };
+    const body = { text: clean.slice(0, 120), format: 'mp3', mp3_bitrate: 64, latency: 'low', chunk_length: 100, min_chunk_length: 0 };
     if (voiceId) body.reference_id = voiceId;
     const res = await fetch('https://api.fish.audio/v1/tts', {
       method: 'POST',
@@ -2651,9 +2684,27 @@ async function speakWithFishVoice(clean, seq) {
       body: JSON.stringify(body),
       signal: controller ? controller.signal : undefined
     });
-    if (timer) clearTimeout(timer);
     if (!res.ok) { const t = await res.text().catch(() => ''); throw new Error('Fish Audio ' + res.status + ' ' + t.slice(0, 120)); }
-    const buf = await res.arrayBuffer();
+    // 応答はストリーミングで届くので、届いた分を数えながら受け取る（止まったら上のタイマーで打ち切る）
+    let buf;
+    if (res.body && res.body.getReader) {
+      const reader = res.body.getReader();
+      const parts = []; let received = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) { parts.push(value); received += value.byteLength; }
+        if (seq === mashiroSpeechSeq) setFishVoiceStatus('Fish Audioで声を受け取ってるよ…（' + Math.round(received / 1024) + 'KB）');
+      }
+      buf = new Uint8Array(received);
+      let off = 0;
+      for (const part of parts) { buf.set(part, off); off += part.byteLength; }
+      buf = buf.buffer;
+    } else {
+      buf = await res.arrayBuffer();
+    }
+    if (timer) clearTimeout(timer);
+    clearInterval(elapsedTimer);
     if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
     if (!buf || buf.byteLength < 100) throw new Error('Fish Audio empty audio');
     const contentType = res.headers.get('content-type') || '';
@@ -2674,9 +2725,7 @@ async function speakWithFishVoice(clean, seq) {
         mashiroFishSource = source;
         source.onended = () => {
           if (mashiroFishSource === source) mashiroFishSource = null;
-          if (seq !== mashiroSpeechSeq) return;
-          mashiroSpeaking = false;
-          startMashiroListening();
+          speakRestOrListen();
         };
         setFishVoiceStatus('Fish Audio再生中（' + Math.round(buf.byteLength / 1024) + 'KB／' + decoded.duration.toFixed(1) + '秒）');
         source.start(0);
@@ -2697,18 +2746,16 @@ async function speakWithFishVoice(clean, seq) {
     audio.src = url;
     mashiroFishAudio = audio;
     audio.onended = () => {
-      if (seq !== mashiroSpeechSeq) return;
-      mashiroSpeaking = false;
       try { URL.revokeObjectURL(url); } catch (e) {}
       if (mashiroFishAudioUrl === url) mashiroFishAudioUrl = '';
-      startMashiroListening();
+      speakRestOrListen();
     };
     audio.onerror = () => {
       if (seq !== mashiroSpeechSeq) return;
       try { URL.revokeObjectURL(url); } catch (e) {}
       if (mashiroFishAudioUrl === url) mashiroFishAudioUrl = '';
       setFishVoiceStatus('Fish Audio再生失敗：音声形式を読めなかったよ（ブラウザの声で喋るよ）');
-      speakWithBrowserVoice(clean);
+      speakWithBrowserVoice([clean].concat(restChunks).join(''));
     };
     setFishVoiceStatus('Fish Audio再生中（' + Math.round(buf.byteLength / 1024) + 'KB）');
     await audio.play();
@@ -2717,17 +2764,22 @@ async function speakWithFishVoice(clean, seq) {
       if (seq !== mashiroSpeechSeq || mashiroFishAudio !== audio) return;
       if (audio.paused && audio.currentTime === 0 && !audio.ended) {
         setFishVoiceStatus('Fish Audio再生が止まったよ（ブラウザの声で喋るよ）');
-        speakWithBrowserVoice(clean);
+        speakWithBrowserVoice([clean].concat(restChunks).join(''));
       }
     }, 1200);
   } catch (e) {
     if (timer) clearTimeout(timer);
+    clearInterval(elapsedTimer);
     if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
     // 失敗を隠さず理由を表示してから、今のブラウザの声に戻す
+    const raw = String(e && e.message ? e.message : e);
+    const reason = (fishTimedOut || /abort/i.test(raw))
+      ? '12秒待っても声が来なかったよ（無料モデルが混んでるみたい）'
+      : raw;
     const statusEl = document.getElementById('fishVoiceStatus');
-    if (statusEl) statusEl.textContent = 'Fish Audio失敗：' + (e && e.message ? e.message : e) + '（ブラウザの声で喋るよ）';
-    if (typeof showToast === 'function') showToast('Fish Audio失敗：' + (e && e.message ? e.message : e));
-    speakWithBrowserVoice(clean);
+    if (statusEl) statusEl.textContent = 'Fish Audio失敗：' + reason + '（ブラウザの声で喋るよ）';
+    if (typeof showToast === 'function') showToast('Fish Audio失敗：' + reason);
+    speakWithBrowserVoice([clean].concat(restChunks).join(''));
   } finally {
     if (mashiroFishAbort === controller) mashiroFishAbort = null;
   }
@@ -2746,7 +2798,8 @@ function speakMashiroText(text) {
   if (getFishVoiceMode() === 'fish' && getFishApiKey()) {
     unlockFishAudio();
     setFishVoiceStatus('Fish Audioで声を作ってるよ…');
-    speakWithFishVoice(clean, seq);
+    const chunks = splitFishSpeechChunks(clean);
+    speakWithFishVoice(chunks[0], seq, chunks.slice(1));
   } else {
     speakWithBrowserVoice(clean);
   }
