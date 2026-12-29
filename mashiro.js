@@ -2499,6 +2499,22 @@ const FISH_VOICE_ID_STORAGE = 'mashiro_fish_voice_id';
 let mashiroFishAudio = null;
 let mashiroFishAudioUrl = '';
 let mashiroFishAbort = null;
+let mashiroFishAudioCtx = null;
+let mashiroFishSource = null;
+function unlockFishAudio() {
+  // Android Chromeは、タップの直後でないと音声再生を止めることがある。
+  // テストボタン等のタップ時にAudioContextを起こしておき、生成完了後にそのまま鳴らす。
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!mashiroFishAudioCtx) mashiroFishAudioCtx = new Ctx();
+    if (mashiroFishAudioCtx.state === 'suspended') mashiroFishAudioCtx.resume();
+  } catch (e) {}
+}
+function setFishVoiceStatus(text) {
+  const statusEl = document.getElementById('fishVoiceStatus');
+  if (statusEl) statusEl.textContent = text;
+}
 let mashiroSpeechSeq = 0;
 const FISH_VOICE_PRESETS = {
   '3dac2f5a837d43458d87918ef24b344d': 'かわいいこ',
@@ -2569,6 +2585,7 @@ function saveFishVoiceSettings() {
 }
 
 function testFishVoice() {
+  unlockFishAudio();
   saveFishVoiceSettings();
   if (getFishVoiceMode() !== 'fish' || !getFishApiKey()) return;
   mashiroVoiceOn = true;
@@ -2580,6 +2597,7 @@ function testFishVoice() {
 function stopFishVoice() {
   mashiroSpeechSeq++;
   if (mashiroFishAbort) { try { mashiroFishAbort.abort(); } catch (e) {} mashiroFishAbort = null; }
+  if (mashiroFishSource) { try { mashiroFishSource.onended = null; mashiroFishSource.stop(); } catch (e) {} mashiroFishSource = null; }
   if (mashiroFishAudio) { try { mashiroFishAudio.pause(); } catch (e) {} mashiroFishAudio = null; }
   if (mashiroFishAudioUrl) { try { URL.revokeObjectURL(mashiroFishAudioUrl); } catch (e) {} mashiroFishAudioUrl = ''; }
 }
@@ -2635,12 +2653,48 @@ async function speakWithFishVoice(clean, seq) {
     });
     if (timer) clearTimeout(timer);
     if (!res.ok) { const t = await res.text().catch(() => ''); throw new Error('Fish Audio ' + res.status + ' ' + t.slice(0, 120)); }
-    const blob = await res.blob();
+    const buf = await res.arrayBuffer();
     if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
-    if (!blob || blob.size < 100) throw new Error('Fish Audio empty audio');
+    if (!buf || buf.byteLength < 100) throw new Error('Fish Audio empty audio');
+    const contentType = res.headers.get('content-type') || '';
+    // まずWebAudioで再生する。タップ時に解錠済みなので、生成に時間がかかっても
+    // 自動再生制限で止まらず、形式の判定ミスでも無音になりにくい。
+    unlockFishAudio();
+    if (mashiroFishAudioCtx) {
+      try {
+        if (mashiroFishAudioCtx.state === 'suspended') await mashiroFishAudioCtx.resume();
+        const decoded = await mashiroFishAudioCtx.decodeAudioData(buf.slice(0));
+        if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
+        const source = mashiroFishAudioCtx.createBufferSource();
+        source.buffer = decoded;
+        const gain = mashiroFishAudioCtx.createGain();
+        gain.gain.value = 1;
+        source.connect(gain);
+        gain.connect(mashiroFishAudioCtx.destination);
+        mashiroFishSource = source;
+        source.onended = () => {
+          if (mashiroFishSource === source) mashiroFishSource = null;
+          if (seq !== mashiroSpeechSeq) return;
+          mashiroSpeaking = false;
+          startMashiroListening();
+        };
+        setFishVoiceStatus('Fish Audio再生中（' + Math.round(buf.byteLength / 1024) + 'KB／' + decoded.duration.toFixed(1) + '秒）');
+        source.start(0);
+        return;
+      } catch (decodeErr) {
+        // WebAudioで読めなければ、下の通常再生へ進む
+      }
+    }
+    // 通常再生（形式を明示して、無音・エラー時は理由を表示してブラウザ声へ）
+    const blob = new Blob([buf], { type: contentType.indexOf('audio') === 0 ? contentType : 'audio/mpeg' });
     const url = URL.createObjectURL(blob);
     mashiroFishAudioUrl = url;
-    const audio = new Audio(url);
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.playsInline = true;
+    audio.muted = false;
+    audio.volume = 1;
+    audio.src = url;
     mashiroFishAudio = audio;
     audio.onended = () => {
       if (seq !== mashiroSpeechSeq) return;
@@ -2653,9 +2707,19 @@ async function speakWithFishVoice(clean, seq) {
       if (seq !== mashiroSpeechSeq) return;
       try { URL.revokeObjectURL(url); } catch (e) {}
       if (mashiroFishAudioUrl === url) mashiroFishAudioUrl = '';
+      setFishVoiceStatus('Fish Audio再生失敗：音声形式を読めなかったよ（ブラウザの声で喋るよ）');
       speakWithBrowserVoice(clean);
     };
+    setFishVoiceStatus('Fish Audio再生中（' + Math.round(buf.byteLength / 1024) + 'KB）');
     await audio.play();
+    // 再生が始まっていない（無音のまま止まっている）場合は理由を表示して戻す
+    setTimeout(() => {
+      if (seq !== mashiroSpeechSeq || mashiroFishAudio !== audio) return;
+      if (audio.paused && audio.currentTime === 0 && !audio.ended) {
+        setFishVoiceStatus('Fish Audio再生が止まったよ（ブラウザの声で喋るよ）');
+        speakWithBrowserVoice(clean);
+      }
+    }, 1200);
   } catch (e) {
     if (timer) clearTimeout(timer);
     if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
@@ -2680,6 +2744,8 @@ function speakMashiroText(text) {
   mashiroSpeaking = true;
   mashiroSpokenCleanText = clean;
   if (getFishVoiceMode() === 'fish' && getFishApiKey()) {
+    unlockFishAudio();
+    setFishVoiceStatus('Fish Audioで声を作ってるよ…');
     speakWithFishVoice(clean, seq);
   } else {
     speakWithBrowserVoice(clean);
