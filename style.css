@@ -2128,8 +2128,12 @@ html[data-theme="stealth"] .bottom-nav, body.stealth-mode .bottom-nav {
 @keyframes mashiroTapRipple {
   to { width: 120px; height: 120px; opacity: 0; border-width: 1px; }
 }
+/* スマホの「アニメーションを減らす」設定でもましろは動く（JS駆動が本体） */
 @media (prefers-reduced-motion: reduce) {
-  #tab-chat .mashiro-avatar img, .mashiro-zoom-stage img { animation: none; }
+  #tab-chat .mashiro-avatar img, .mashiro-zoom-stage img { animation-duration: 3.6s; }
+}
+@media (max-width: 640px) {
+  #tab-chat .mashiro-avatar img { animation-duration: 2.8s; }
 }
 
 /* 家計サマリー見やすさ強化 v2026.12.29-07 */

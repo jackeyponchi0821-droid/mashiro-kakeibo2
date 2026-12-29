@@ -4,7 +4,7 @@
 // ・バックグラウンド自動記憶マイニング ＆ 自動整理（Groq優先）
 // =========================================================
 
-const MASHIRO_MEMORY_VERSION = 'v6.3-memory-engine-groq-clean';
+const MASHIRO_MEMORY_VERSION = 'v6.4-memory-engine-strong-recall';
 
 // ストレージ・DB定数
 const MEMORY_DB_NAME = 'mashiro_memory_db_v1';
@@ -87,6 +87,23 @@ let isConsolidatingInBackground = false;
 // =========================================================
 // 3. IndexedDB 永続化ストレージ管理（MashiroMemoryDB）
 // =========================================================
+
+
+// 似た記憶を見分けるための文字ペア（2文字ずつ）比較
+function memoryBigrams(text) {
+  const norm = String(text || '').normalize('NFKC').toLowerCase()
+    .replace(/[\s、。！？!?「」『』（）()・♡♪💖：:]/g, '');
+  const set = new Set();
+  for (let i = 0; i < norm.length - 1; i++) set.add(norm.slice(i, i + 2));
+  return set;
+}
+function memoryTextSimilarity(a, b) {
+  const A = memoryBigrams(a), B = memoryBigrams(b);
+  if (!A.size || !B.size) return 0;
+  let hit = 0;
+  A.forEach(g => { if (B.has(g)) hit++; });
+  return hit / Math.max(A.size, B.size);
+}
 
 const MashiroMemoryDB = {
   _dbPromise: null,
@@ -254,6 +271,8 @@ const MashiroMemoryDB = {
         const prefixOld = normOld.split(/[：:はがをにで]/)[0].trim();
         if (prefixOld === prefixNew) return true;
       }
+      // 言い回しが少し違うだけの重複も統合する
+      if (memoryTextSimilarity(ep.text, cleanText) >= 0.78) return true;
       return false;
     });
   },
@@ -349,7 +368,9 @@ const MashiroMemoryDB = {
         importance: Math.min(5, Math.max(1, Number(ep.importance) || 3)),
         pinned: Boolean(ep.pinned),
         createdAt: Number(ep.createdAt) || Date.now(),
-        updatedAt: Number(ep.updatedAt) || Date.now()
+        updatedAt: Number(ep.updatedAt) || Date.now(),
+        recalledCount: Number(ep.recalledCount) || 0,
+        lastRecalledAt: Number(ep.lastRecalledAt) || 0
       }))
       .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
 
@@ -398,43 +419,61 @@ function getPersistedChatHistory() { return persistedChatLogCache; }
 function getUserCallName() { return (mashiroPersonaCache && mashiroPersonaCache.userCall) ? mashiroPersonaCache.userCall : 'だいきくん'; }
 function getMashiroFirstPerson() { return (mashiroPersonaCache && mashiroPersonaCache.firstPerson) ? mashiroPersonaCache.firstPerson : 'ボク'; }
 
-// ピン留めされた重要ルールと、今のメッセージにキーワード一致した記憶だけを渡す（ノイズ防止）
-function searchRelevantEpisodes(queryText = '', limit = 6) {
+// ピン留め＋今の話に関係する記憶を、言葉の一致・言い換え・重要度・新しさで選ぶ
+const MEMORY_SYNONYMS = [
+  ['ご飯','食事','食べ','美味しい','おいしい','料理','ラーメン','カレー','麻婆','豆腐','肉','魚','野菜'],
+  ['仕事','会社','職場','出勤','残業'],
+  ['体調','痛い','疲れ','眠い','病院','健康','腰','肩'],
+  ['買い物','欲しい','ほしい','買う','購入'],
+  ['アニメ','漫画','マンガ','ラノベ','映画','作品'],
+  ['予定','明日','来週','今度','予約','行く'],
+  ['好き','大好き','お気に入り','ハマ'],
+  ['嫌い','苦手','怖い','無理'],
+  ['掃除','洗濯','部屋','家事'],
+  ['お金','家計','予算','節約','貯金','カード']
+];
+function searchRelevantEpisodes(queryText = '', limit = 8) {
   if (!Array.isArray(mashiroEpisodesCache) || mashiroEpisodesCache.length === 0) return [];
-
   const q = String(queryText || '').normalize('NFKC').toLowerCase();
-  const tokens = q
-    .replace(/[、。！？!?\s「」『』（）()・]/g, ' ')
-    .split(/\s+/)
-    .filter(t => t.length >= 2);
+  const asksRecall = /(覚えて|おぼえて|前に|前言|言ってた|話してた|思い出)/.test(q);
+  let tokens = q.replace(/[、。！？!?\s「」『』（）()・]/g, ' ')
+    .split(/\s+/).filter(t => t.length >= 2);
+  const chunks = q.match(/[一-龠々]{2,}|[ァ-ヶー]{2,}|[a-z0-9]{2,}/g) || [];
+  tokens = [...new Set([...tokens, ...chunks])];
+  const expanded = new Set(tokens);
+  MEMORY_SYNONYMS.forEach(group => {
+    if (group.some(w => q.includes(w))) group.forEach(w => expanded.add(w));
+  });
+  tokens = [...expanded];
 
-  const nonDigestEpisodes = mashiroEpisodesCache.filter(ep => ep.category !== '会話ダイジェスト');
-  const pinnedList = nonDigestEpisodes.filter(ep => ep.pinned);
-
-  const matched = [];
-  if (tokens.length > 0) {
-    nonDigestEpisodes.forEach(ep => {
-      if (ep.pinned) return;
-      const targetLower = String(ep.text || '').normalize('NFKC').toLowerCase();
-      let hits = 0;
-      tokens.forEach(tok => {
-        if (targetLower.includes(tok)) hits++;
-      });
-      if (hits > 0) {
-        matched.push({ ep, score: hits * 10 + (ep.importance || 3) });
-      }
-    });
-    matched.sort((a, b) => b.score - a.score);
-  }
-
-  const topMatched = matched.slice(0, Math.max(0, limit - pinnedList.length)).map(s => s.ep);
-  // ダイジェストは直近1件のみに絞って前の話題の引きずりを軽減
+  const nonDigest = mashiroEpisodesCache.filter(ep => ep.category !== '会話ダイジェスト');
+  const pinnedList = nonDigest.filter(ep => ep.pinned);
+  const now = Date.now();
+  const scored = [];
+  nonDigest.forEach(ep => {
+    if (ep.pinned) return;
+    const target = String(ep.text || '').normalize('NFKC').toLowerCase();
+    let score = 0;
+    tokens.forEach(tok => { if (target.includes(tok)) score += 6 + Math.min(6, tok.length); });
+    score += memoryTextSimilarity(q, ep.text) * 30;
+    if (/(予定|明日|来週|今度|予約)/.test(q) && ep.category === '記念日・イベント') score += 8;
+    if (/(好き|嫌い|苦手|欲しい)/.test(q) && ep.category === '好み・習慣') score += 8;
+    if (score <= 0 && !asksRecall) return;
+    score += (Number(ep.importance) || 3) * 2;
+    const ageDays = (now - (Number(ep.updatedAt || ep.createdAt) || now)) / 86400000;
+    score += Math.max(0, 6 - ageDays * 0.3);
+    if (ep.lastRecalledAt && now - ep.lastRecalledAt < 3600000) score -= 5;
+    scored.push({ ep, score });
+  });
+  scored.sort((a, b) => b.score - a.score);
+  const room = Math.max(0, limit - pinnedList.length - 1);
+  const top = scored.slice(0, room).map(x => x.ep);
+  top.forEach(ep => { ep.recalledCount = (Number(ep.recalledCount) || 0) + 1; ep.lastRecalledAt = now; });
   const latestDigest = mashiroEpisodesCache
     .filter(ep => ep.category === '会話ダイジェスト')
     .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
     .slice(0, 1);
-
-  return [...pinnedList, ...topMatched, ...latestDigest];
+  return [...pinnedList, ...top, ...latestDigest];
 }
 
 // 会話の中で「そういえば前に〜」と自然に掘り起こすための記憶を1件ランダム抽出
@@ -457,6 +496,36 @@ function pickRandomMemoryForCallback() {
   });
 
   return weighted[Math.floor(Math.random() * weighted.length)] || null;
+}
+
+
+// 大事な話（好み・予定・約束・体調・習慣）を、その場で自動で覚える
+// 質問・家計の金額・短い相づちは覚えない。会話は止めない（返事は通常どおり）
+async function autoCaptureImportantMemory(userText) {
+  try {
+    if (mashiroPersonaCache.autoLearnEnabled === false) return null;
+    const text = String(userText || '').normalize('NFKC').trim();
+    if (text.length < 6 || text.length > 120) return null;
+    if (/[？?]$/.test(text) || /(教えて|いくら|どう思う|かな$)/.test(text)) return null;
+    if (/\d[\d,]*\s*円/.test(text) && /(買|使|払)/.test(text)) return null; // 家計の記録は別
+    const rules = [
+      { cat: '重要ルール', imp: 5, pin: true, re: /(約束|決めた|これからは|しないでほしい|してほしいな|絶対に)/ },
+      { cat: '記念日・イベント', imp: 4, re: /(誕生日|記念日|明日|明後日|来週|今度の|予約した|行く予定|行くことになった)/ },
+      { cat: '好み・習慣', imp: 4, re: /(大好き|好きだ|好きな|嫌い|苦手|お気に入り|ハマって|欲しい|ほしいな)/ },
+      { cat: '好み・習慣', imp: 3, re: /(毎朝|毎日|毎週|いつも|習慣|ルーティン)/ },
+      { cat: '思い出・雑談', imp: 3, re: /(腰が痛|肩が凝|体調|病院|疲れた|しんどい|引っ越|転職|仕事が|会社で)/ }
+    ];
+    const hit = rules.find(r => r.re.test(text));
+    if (!hit) return null;
+    const userCall = getUserCallName();
+    const memo = text.includes(userCall) ? text : `${userCall}のこと：${text}`;
+    return await MashiroMemoryDB.addEpisode({
+      text: memo.slice(0, 90),
+      category: hit.cat,
+      importance: hit.imp,
+      pinned: Boolean(hit.pin)
+    });
+  } catch (e) { return null; }
 }
 
 async function detectDirectMemoryOrPersonaCommand(userText) {
@@ -487,12 +556,14 @@ async function detectDirectMemoryOrPersonaCommand(userText) {
     return { type: 'memory_saved', item: saved };
   }
 
+  // 明示コマンドでなくても、大事な話なら静かに覚えて会話を続ける
+  await autoCaptureImportantMemory(norm);
   return null;
 }
 
 async function extractAndCleanAiMemoryTags(rawReplyText) {
   let text = String(rawReplyText || '');
-  const tagRegex = /\[\[MEM:([^|\]]+)\|([^\]]+)\]\]/g;
+  const tagRegex = /\[\[MEM:([^|\]]+)\|([^|\]]+)(?:\|([1-5]))?\]\]/g;
   const matches = [...text.matchAll(tagRegex)];
 
   if (matches.length > 0) {
@@ -505,7 +576,7 @@ async function extractAndCleanAiMemoryTags(rawReplyText) {
           await MashiroMemoryDB.addEpisode({
             text: content,
             category: cat,
-            importance: 3,
+            importance: Math.min(5, Math.max(1, Number(m[3]) || 4)),
             pinned: false
           });
         }
@@ -563,7 +634,7 @@ async function mineMemoriesFromConversationInBackground(recentMessages, proxyUrl
 
     const existingList = mashiroEpisodesCache
       .filter(ep => ep.category !== '会話ダイジェスト')
-      .slice(0, 30)
+      .slice(0, 50)
       .map(ep => `・[${ep.category}] ${ep.text}`)
       .join('\n') || '（まだ記憶なし）';
 
@@ -741,8 +812,8 @@ async function maybeSummarizeRecentConversationInBackground(recentMessages, prox
   const lastMinedTurn = Number(mashiroPersonaCache.lastMinedTurn) || 0;
   const lastSumTurn = Number(mashiroPersonaCache.lastSummarizedTurn) || 0;
 
-  const shouldMine = (currentTurn - lastMinedTurn >= 8) && recentMessages.length >= 6;
-  const shouldSummarize = (currentTurn - lastSumTurn >= 12) && recentMessages.length >= 10;
+  const shouldMine = (currentTurn - lastMinedTurn >= 4) && recentMessages.length >= 6;
+  const shouldSummarize = (currentTurn - lastSumTurn >= 8) && recentMessages.length >= 10;
 
   if (!shouldMine && !shouldSummarize) {
     await MashiroMemoryDB.savePersona(mashiroPersonaCache);
@@ -803,7 +874,7 @@ async function maybeSummarizeRecentConversationInBackground(recentMessages, prox
 
 function buildMashiroPersonaAndMemoryPrompt(currentUserMessage = '') {
   const p = getMashiroPersona();
-  const relevantEpisodes = searchRelevantEpisodes(currentUserMessage, 6);
+  const relevantEpisodes = searchRelevantEpisodes(currentUserMessage, 8);
   const userCall = p.userCall || 'だいきくん';
   const firstPerson = p.firstPerson || 'ボク';
 
@@ -841,7 +912,7 @@ function buildMashiroPersonaAndMemoryPrompt(currentUserMessage = '') {
     : '';
 
   const autoLearnInstruction = p.autoLearnEnabled !== false
-    ? `\n【自動記憶学習ルール】\n・会話の中で相手の好み、予定、出来事、約束など「今後も覚えておくべき新しい事実」が1つでも出てきたら、返答文の末尾に [[MEM:カテゴリ|${p.name || 'マシロ'}自身の言葉で書いた可愛い記憶メモ]] を1つだけ付けて出力してよい（例：[[MEM:好み・習慣|${userCall}はブラックコーヒーが好きなんだって♪]]）。機械的な単語メモではなく、必ず「${firstPerson}」「${userCall}」を使った優しい日記風の1文にすること。新しい情報がなければ付けなくてよい。`
+    ? `\n【自動記憶学習ルール】\n・会話の中で相手の好み、予定、出来事、約束など「今後も覚えておくべき新しい事実」が1つでも出てきたら、返答文の末尾に [[MEM:カテゴリ|${p.name || 'マシロ'}自身の言葉で書いた可愛い記憶メモ|重要度1〜5]] を最大2つまで付けて出力してよい（例：[[MEM:好み・習慣|${userCall}はブラックコーヒーが好きなんだって♪]]）。機械的な単語メモではなく、必ず「${firstPerson}」「${userCall}」を使った優しい日記風の1文にすること。新しい情報がなければ付けなくてよい。`
     : '';
 
   return `あなたは「${p.name || 'マシロ'}」。${p.age || '20歳'}で、${userCall}の恋人であり、家計簿アプリの頼れるパートナーです。
@@ -883,7 +954,20 @@ async function organizeMashiroMemory() {
     existing.updatedAt = Math.max(existing.updatedAt || 0, ep.updatedAt || 0);
     if (String(ep.text).length > String(existing.text).length) existing.text = ep.text;
   });
-  const organized = [...byKey.values()];
+  let organized = [...byKey.values()];
+  // 言い回しが少し違うだけの似た記憶も1件にまとめる（ピン留めは消さない）
+  const kept = [];
+  organized.sort((a, b) => (b.importance || 3) - (a.importance || 3));
+  organized.forEach(ep => {
+    const twin = kept.find(k => memoryTextSimilarity(k.text, ep.text) >= 0.72);
+    if (!twin) { kept.push(ep); return; }
+    twin.importance = Math.max(twin.importance || 3, ep.importance || 3);
+    twin.pinned = Boolean(twin.pinned || ep.pinned);
+    twin.createdAt = Math.min(twin.createdAt || Date.now(), ep.createdAt || Date.now());
+    twin.updatedAt = Math.max(twin.updatedAt || 0, ep.updatedAt || 0);
+    if (String(ep.text).length > String(twin.text).length) twin.text = ep.text;
+  });
+  organized = kept;
   await MashiroMemoryDB.replaceAllEpisodes(organized);
   return { before, after: organized.length, merged: before - organized.length };
 }

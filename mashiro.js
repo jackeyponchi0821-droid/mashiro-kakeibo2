@@ -2835,3 +2835,43 @@ document.addEventListener('DOMContentLoaded', () => {
   const btn = document.getElementById('mashiroVoiceToggleBtn');
   if (btn) btn.textContent = mashiroVoiceOn ? '🔊 声オン中' : '🔇 声オフ中';
 });
+
+// ===== スマホでもましろが動くよう、JSで直接待機モーションを駆動 =====
+// CSSアニメーションは端末の「アニメーションを減らす」設定や省電力で止まることがあるため、
+// requestAnimationFrame で画像・Live2Dキャンバスへ直接 transform を当てる。
+(function startMashiroIdleMotionJs() {
+  let rafId = null;
+  function frame(now) {
+    rafId = requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const avatar = document.getElementById('mashiroAvatarDisplay');
+    if (!avatar) return;
+    const mood = avatar.dataset.mood || 'normal';
+    const energy = (mood === 'happy' || mood === 'love') ? 1.6
+      : mood === 'panic' ? 2.4
+      : (mood === 'cry' || mood === 'worried') ? 0.55 : 1;
+    const t = now / 1000;
+    const phoneBoost = window.innerWidth <= 640 ? 1.45 : 1; // スマホは少し大きく動かす
+    const y = Math.sin(t * 1.75 * energy) * 7 * phoneBoost;
+    const x = Math.sin(t * 0.9 * energy) * 3.5 * phoneBoost;
+    const rot = Math.sin(t * 0.8 * energy) * 1.1 * phoneBoost;
+    const sc = 1.03 + Math.sin(t * 1.75 * energy + 0.6) * 0.012;
+    const transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+    const img = avatar.querySelector('img, svg');
+    if (img) {
+      img.style.animation = 'none';
+      img.style.transformOrigin = '50% 92%';
+      img.style.transform = transform;
+      img.style.willChange = 'transform';
+    }
+    const canvas = document.getElementById('mashiroLive2DCanvas');
+    if (canvas && canvas.style.display !== 'none') {
+      canvas.style.transformOrigin = '50% 92%';
+      canvas.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${(rot * 0.6).toFixed(2)}deg)`;
+    }
+  }
+  function start() { if (!rafId) rafId = requestAnimationFrame(frame); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
+})();
