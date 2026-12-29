@@ -2500,6 +2500,32 @@ let mashiroFishAudio = null;
 let mashiroFishAudioUrl = '';
 let mashiroFishAbort = null;
 let mashiroSpeechSeq = 0;
+const FISH_VOICE_PRESETS = {
+  '3dac2f5a837d43458d87918ef24b344d': 'かわいいこ',
+  '09ee6594cc7d4a29901bb64cb7165fe0': '萌え声',
+  '73fdeb60e66f40f2849b2ac6328433e6': '活発な女の子の声'
+};
+function getFishVoicePresetName(voiceId) { return FISH_VOICE_PRESETS[String(voiceId || '').trim()] || ''; }
+function applyFishVoicePreset(name, voiceId) {
+  const modeEl = document.getElementById('fishVoiceMode');
+  const voiceEl = document.getElementById('fishVoiceIdInput');
+  if (modeEl) modeEl.value = 'fish';
+  if (voiceEl) voiceEl.value = voiceId;
+  // APIキーがまだでも、選んだ声IDとFish Audio選択は消えないよう先に保存する
+  try {
+    localStorage.setItem(FISH_VOICE_MODE_STORAGE, 'fish');
+    localStorage.setItem(FISH_VOICE_ID_STORAGE, voiceId);
+  } catch (e) {}
+  const keyEl = document.getElementById('fishApiKeyInput');
+  const key = String(keyEl?.value || getFishApiKey() || '').trim();
+  if (key) {
+    saveFishVoiceSettings();
+    if (typeof showToast === 'function') showToast('🎙️ 「' + name + '」にしたよっ♡ テストで聞いてみてね');
+  } else {
+    if (typeof showToast === 'function') showToast('🎙️ 「' + name + '」を保存したよ♡ APIキーを貼って保存してね');
+  }
+  updateFishVoiceSettingsUi();
+}
 
 function getFishVoiceMode() { try { return localStorage.getItem(FISH_VOICE_MODE_STORAGE) === 'fish' ? 'fish' : 'browser'; } catch (e) { return 'browser'; } }
 function getFishApiKey() { try { return String(localStorage.getItem(FISH_API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; } }
@@ -2515,8 +2541,9 @@ function updateFishVoiceSettingsUi() {
   if (keyEl && document.activeElement !== keyEl) keyEl.value = getFishApiKey();
   if (voiceEl && document.activeElement !== voiceEl) voiceEl.value = getFishVoiceId();
   if (statusEl) {
+    const presetName = getFishVoicePresetName(getFishVoiceId());
     statusEl.textContent = getFishVoiceMode() === 'fish'
-      ? (getFishApiKey() ? 'Fish Audioの声：ON（無料モデル s3-pro-free）' : 'Fish Audioの声：ONだけどAPIキー未入力だよ')
+      ? (getFishApiKey() ? 'Fish Audioの声：ON（無料モデル s3-pro-free' + (presetName ? '／' + presetName : '') + '）' : 'Fish Audioの声：ON' + (presetName ? '（' + presetName + '）' : '') + 'だけどAPIキー未入力だよ')
       : '今のブラウザの声を使っています';
   }
 }

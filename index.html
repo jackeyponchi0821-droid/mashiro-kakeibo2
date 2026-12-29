@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.29-01</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.29-02</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -806,6 +806,15 @@
         <div class="form-group">
           <label class="form-label">Fish Audio APIキー（この端末だけに保存）</label>
           <input type="password" id="fishApiKeyInput" class="input" autocomplete="off" placeholder="コピーしたAPIキーを貼り付け">
+        </div>
+        <div class="form-group">
+          <label class="form-label">可愛い声プリセット（押すと声IDに入って保存されるよ♡）</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" style="width:100%;white-space:normal;line-height:1.35;" onclick="applyFishVoicePreset('かわいいこ','3dac2f5a837d43458d87918ef24b344d')">💖 かわいいこ</button>
+            <button type="button" class="btn btn-outline btn-sm" style="width:100%;white-space:normal;line-height:1.35;" onclick="applyFishVoicePreset('萌え声','09ee6594cc7d4a29901bb64cb7165fe0')">🌸 萌え声</button>
+            <button type="button" class="btn btn-outline btn-sm" style="width:100%;white-space:normal;line-height:1.35;" onclick="applyFishVoicePreset('活発な女の子の声','73fdeb60e66f40f2849b2ac6328433e6')">✨ 活発な女の子の声</button>
+          </div>
+          <p style="font-size:11px;color:var(--text-sub);line-height:1.55;margin:6px 0 0;">プリセットを押したら、下の「▶️ テストで喋る」で聞き比べてね♡</p>
         </div>
         <div class="form-group">
           <label class="form-label">声のID（任意・空なら標準の声）</label>
