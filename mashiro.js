@@ -723,6 +723,12 @@ function setMashiroMoodAndSpeech(mood, text, options = {}) {
 
   const avatar = document.getElementById('mashiroAvatarDisplay');
   if (avatar) {
+    const prevMood = avatar.dataset.mood;
+    avatar.dataset.mood = safeMood;
+    if (prevMood && prevMood !== safeMood) {
+      avatar.classList.remove('mood-pop'); void avatar.offsetWidth; avatar.classList.add('mood-pop');
+      setTimeout(() => avatar.classList.remove('mood-pop'), 620);
+    }
     const activeCos = typeof getActiveCostume === 'function' ? getActiveCostume() : null;
     const activeImgs = (typeof getCostumeImages === 'function' && activeCos)
       ? getCostumeImages(activeCos.id)
@@ -2290,18 +2296,24 @@ function triggerAvatarHopAndHearts(evt) {
   }
 
   const emojis = ['💖', '💕', '♡', '✨'];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 7; i++) {
     const span = document.createElement('span');
     span.className = 'floating-heart';
     span.textContent = emojis[(Math.floor(Math.random() * emojis.length))];
-    const offsetX = (i - 1) * 24 + (Math.random() * 12 - 6);
+    const offsetX = (i - 3) * 22 + (Math.random() * 16 - 8);
     const offsetY = (Math.random() * 16 - 8);
     span.style.left = `${x + offsetX}px`;
     span.style.top = `${y + offsetY}px`;
-    span.style.animationDelay = `${i * 0.08}s`;
+    span.style.animationDelay = `${i * 0.055}s`; span.style.fontSize = `${18 + Math.random() * 14}px`;
     document.body.appendChild(span);
     setTimeout(() => span.remove(), 1050);
   }
+  const ripple = document.createElement('span');
+  ripple.className = 'tap-ripple';
+  ripple.style.left = `${x}px`; ripple.style.top = `${y}px`;
+  document.body.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 700);
+  if (window.MashiroLive2D && typeof window.MashiroLive2D.reactTap === 'function') window.MashiroLive2D.reactTap();
 }
 
 function petMashiro(fromChat = false, evt = null) {

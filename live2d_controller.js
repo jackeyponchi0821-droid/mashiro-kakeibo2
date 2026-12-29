@@ -33,6 +33,9 @@ window.MashiroLive2D = {
 
   _lipSyncRaf: null,
   _currentMood: 'normal',
+  _tapReactStart: 0,
+  _baseScale: 1,
+  _display: {},
 
   // 感情ごとのLive2Dパラメータ設定
   _emotionPresets: {
@@ -77,12 +80,48 @@ window.MashiroLive2D = {
       // 毎フレームの描画直前に現在の表情を維持する
       this.app.ticker.add(() => {
         if (!this.enabled || !this.model) return;
-        if (this._currentMood !== 'normal') this.setEmotion(this._currentMood);
         try {
           const core = this.model.internalModel.coreModel;
-          const t = performance.now() / 1000;
-          core.setParameterValueById('ParamBreath', 0.5 + Math.sin(t * 1.6) * 0.5);
-          core.setParameterValueById('ParamBodyAngleZ', Math.sin(t * 0.7) * 2);
+          const now = performance.now(); const t = now / 1000;
+          const mood = this._currentMood;
+          const energy = (mood==='happy'||mood==='love') ? 1.7 : mood==='panic' ? 2.2 : (mood==='cry'||mood==='worried') ? 0.55 : 1.15;
+          // tap bounce decays over 0.9s
+          const tapAge = this._tapReactStart ? (now - this._tapReactStart)/1000 : 99;
+          const tap = tapAge < 0.9 ? Math.sin(tapAge*Math.PI*3) * (1-tapAge/0.9) : 0;
+          if (this._baseScale) this.model.scale.set(this._baseScale * (1 + Math.abs(tap)*0.035));
+          // smooth expression interpolation
+          const preset = this._emotionPresets[mood] || this._emotionPresets.normal;
+          const lerp=(k,target)=>{ const cur=(k in this._display)?this._display[k]:target; const v=cur+(target-cur)*0.12; this._display[k]=v; return v; };
+          const set=(id,v)=>{ try{core.setParameterValueById(id,v);}catch(e){} };
+          set('ParamEyeLSmile', lerp('eyeLSmile', preset.eyeLSmile));
+          set('ParamEyeRSmile', lerp('eyeRSmile', preset.eyeRSmile));
+          set('ParamBrowLForm', lerp('browL', preset.browLAngle*1.4 + preset.browLY*0.4));
+          set('ParamBrowRForm', lerp('browR', preset.browRAngle*1.4 + preset.browRY*0.4));
+          set('ParamMouthForm', lerp('mouthForm', preset.mouthForm) + tap*0.25);
+          set('ParamCheek', lerp('cheek', preset.cheek));
+          // blink every ~3.4s
+          const blinkPhase = t % 3.4;
+          const blink = blinkPhase < 0.16 ? Math.sin(blinkPhase/0.16*Math.PI) : 0;
+          const eyeOpen = Math.max(0.05, 1 - blink - ((mood==='happy'||mood==='love'||mood==='shy')?0.18:0));
+          set('ParamEyeLOpen', eyeOpen); set('ParamEyeROpen', eyeOpen);
+          // breathing + sway (head/body/hair/ribbon/skirt)
+          set('ParamBreath', 0.5 + Math.sin(t*2.1*energy)*0.5);
+          set('ParamAngleX', Math.sin(t*0.9)*7*energy + tap*6);
+          set('ParamAngleY', Math.sin(t*1.25+0.6)*4.5*energy + tap*5);
+          set('ParamAngleZ', Math.sin(t*0.75)*6*energy + tap*7);
+          set('ParamBodyAngleX', Math.sin(t*0.65+0.4)*5*energy);
+          set('ParamBodyAngleY', Math.sin(t*1.05)*3*energy + tap*4);
+          set('ParamBodyAngleZ', Math.sin(t*0.8)*5.5*energy + tap*6);
+          set('ParamEyeBallX', Math.sin(t*0.45)*0.55);
+          set('ParamEyeBallY', Math.sin(t*0.6+1)*0.3);
+          set('ParamHairFront', Math.sin(t*1.8+0.5)*0.7*energy + tap*0.5);
+          set('ParamHairSide', Math.sin(t*1.6)*0.8*energy + tap*0.6);
+          set('ParamHairBack', Math.sin(t*1.35+1.2)*0.8*energy);
+          set('ParamHairAhoge', Math.sin(t*2.4)*0.9*energy + tap*0.8);
+          set('ParamRibbon', Math.sin(t*1.9+0.8)*0.7*energy + tap*0.6);
+          set('ParamSkirt', Math.sin(t*1.4+0.3)*0.55*energy + tap*0.4);
+          set('ParamArmLA', Math.sin(t*1.1)*0.35*energy + tap*0.5);
+          set('ParamArmRA', Math.sin(t*1.1+Math.PI)*0.35*energy - tap*0.5);
         } catch (e) {}
       });
 
@@ -126,6 +165,10 @@ window.MashiroLive2D = {
     setParam('ParamBrowRAngle', p.browRAngle);
     setParam('ParamMouthForm', p.mouthForm);
     setParam('ParamCheek', p.cheek);
+  },
+
+  reactTap() {
+    this._tapReactStart = performance.now();
   },
 
   // セリフの長さ（文字数）に合わせて口パク
@@ -344,6 +387,7 @@ window.MashiroLive2D = {
     const yRatio = isZoom ? this.zoomY : this.chatY;
 
     const scale = Math.min(w / 800, h / 1200) * sRatio * this.userZoom;
+    this._baseScale = scale;
     this.model.scale.set(scale);
     this.model.anchor.set(0.5, 0.5);
     this.model.x = w * 0.5 + this.userX;

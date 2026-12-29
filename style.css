@@ -2083,3 +2083,51 @@ html[data-theme="stealth"] .bottom-nav, body.stealth-mode .bottom-nav {
     object-position: center center !important;
   }
 }
+
+/* ===== ましろをもっと動かす (v2026.12.29-06) ===== */
+#tab-chat .mashiro-avatar img,
+.mashiro-zoom-stage img {
+  transform-origin: 50% 92%;
+  will-change: transform;
+  animation: mashiroIdleBreathSway 3.6s ease-in-out infinite;
+}
+@keyframes mashiroIdleBreathSway {
+  0%,100% { transform: translateY(0) rotate(-0.7deg) scale(1.012,1); }
+  25% { transform: translateY(-7px) rotate(0.2deg) scale(1.018,1.014); }
+  50% { transform: translateY(-11px) rotate(0.9deg) scale(1.022,1.02); }
+  75% { transform: translateY(-5px) rotate(0.1deg) scale(1.016,1.01); }
+}
+#mashiroAvatarDisplay[data-mood="happy"] img,
+#mashiroAvatarDisplay[data-mood="love"] img { animation-duration: 2.2s; }
+#mashiroAvatarDisplay[data-mood="shy"] img { animation-name: mashiroShySway; animation-duration: 2.8s; }
+@keyframes mashiroShySway {
+  0%,100% { transform: translateY(0) rotate(-1.6deg) scale(1.014,1); }
+  50% { transform: translateY(-8px) rotate(1.6deg) scale(1.02,1.016); }
+}
+#mashiroAvatarDisplay[data-mood="panic"] img { animation-name: mashiroPanicShake; animation-duration: .55s; }
+@keyframes mashiroPanicShake {
+  0%,100% { transform: translate(0,0) rotate(-1deg) scale(1.015); }
+  25% { transform: translate(-4px,-3px) rotate(1deg) scale(1.02); }
+  75% { transform: translate(4px,-2px) rotate(-.5deg) scale(1.02); }
+}
+#mashiroAvatarDisplay[data-mood="cry"] img,
+#mashiroAvatarDisplay[data-mood="worried"] img { animation-duration: 5s; }
+#mashiroAvatarDisplay.mood-pop img { animation: mashiroMoodPop .55s cubic-bezier(.28,1.6,.42,1), mashiroIdleBreathSway 3.6s ease-in-out .55s infinite; }
+@keyframes mashiroMoodPop {
+  0% { transform: scale(.965,1.03) translateY(6px); filter: brightness(1.12); }
+  55% { transform: scale(1.045,.975) translateY(-14px) rotate(-1deg); }
+  100% { transform: scale(1.012,1) translateY(0); }
+}
+.mashiro-avatar-wrap.hop { animation-duration: .62s; }
+.tap-ripple {
+  position: fixed; pointer-events: none; z-index: 181;
+  width: 18px; height: 18px; border: 3px solid rgba(242,68,139,.75);
+  border-radius: 50%; transform: translate(-50%,-50%);
+  animation: mashiroTapRipple .65s ease-out forwards;
+}
+@keyframes mashiroTapRipple {
+  to { width: 120px; height: 120px; opacity: 0; border-width: 1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tab-chat .mashiro-avatar img, .mashiro-zoom-stage img { animation: none; }
+}
