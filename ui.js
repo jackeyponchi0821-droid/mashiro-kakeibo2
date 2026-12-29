@@ -157,7 +157,7 @@ function applyStealthUIState() {
     if (appleTitleMeta) appleTitleMeta.setAttribute('content', 'スマート家計簿');
     if (hIcon) hIcon.textContent = '📊';
     if (hText) hText.textContent = 'スマート家計簿';
-    if (toggleBtn) toggleBtn.textContent = '🎀 戻す';
+    if (toggleBtn) { toggleBtn.textContent = '🔒'; toggleBtn.title = ''; }
     if (scrollIcon) scrollIcon.textContent = '📊';
     if (document.getElementById('tab-chat')?.classList.contains('active')) {
       switchTab('home');
@@ -169,7 +169,7 @@ function applyStealthUIState() {
     if (appleTitleMeta) appleTitleMeta.setAttribute('content', 'マシロ家計簿♡');
     if (hIcon) hIcon.textContent = '🎀';
     if (hText) hText.textContent = 'マシロ家計簿 DX';
-    if (toggleBtn) toggleBtn.textContent = '👔 標準';
+    if (toggleBtn) { toggleBtn.textContent = '👔 標準'; toggleBtn.title = '普通の家計簿表示に切り替え'; }
     if (scrollIcon) scrollIcon.textContent = '🎀';
   }
 
@@ -191,9 +191,9 @@ function toggleStealthMode() {
         if (typeof setMashiroMoodAndSpeech === 'function') {
           setMashiroMoodAndSpeech('happy', 'おかえりなさいっ、だいきくん♡ もう周りは大丈夫？また一緒に家計簿がんばろっ♪');
         }
-        showToast('🎀 通常表示に戻しました');
+        showToast('🎀 おかえりなさい');
       };
-      openPinGateScreen('通常表示に戻すにはステルス解除番号を入力してください', appData.stealthPasscode);
+      openPinGateScreen('パスコードを入力してください', appData.stealthPasscode);
       return;
     }
     appData.stealthMode = false;
@@ -204,13 +204,13 @@ function toggleStealthMode() {
     if (typeof setMashiroMoodAndSpeech === 'function') {
       setMashiroMoodAndSpeech('happy', 'おかえりなさいっ、だいきくん♡ また一緒に家計簿がんばろっ♪');
     }
-    showToast('🎀 通常表示に戻しました');
+    showToast('🎀 おかえりなさい');
   } else {
     appData.stealthMode = true;
     saveData();
     applyStealthUIState();
     renderAll();
-    showToast('👔 シンプル表示（標準家計簿モード）に切り替えました');
+    showToast('👔 スマート家計簿');
   }
 }
 
@@ -2472,7 +2472,7 @@ function openPinGateScreen(customMessage = null, targetCode = null) {
     titleEl.textContent = isStealth ? 'スマート家計簿 🔒' : 'マシロの愛妻家計簿 DX ♡';
   }
   if (msgEl) {
-    msgEl.textContent = customMessage || (isStealth ? '暗証番号を入力してください' : 'だいきくん専用の暗証番号を入れてねっ♪');
+    msgEl.textContent = customMessage || (isStealth ? 'パスコードを入力してください' : 'だいきくん専用の暗証番号を入れてねっ♪');
   }
 
   if (av) {
@@ -2522,7 +2522,7 @@ function pressPin(digit) {
       }
     } else {
       document.getElementById('lockMsg').textContent = (appData && appData.stealthMode)
-        ? '暗証番号が正しくありません'
+        ? 'パスコードが正しくありません'
         : 'あれっ、番号が違うみたい…もう一回入れてねっ💦';
       pinBuffer = '';
       setTimeout(updatePinDots, 300);
