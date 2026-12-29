@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.27-21</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.29-01</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -793,6 +793,31 @@
         <button class="btn btn-primary btn-sm" style="width:100%;" onclick="saveMashiroAiSettings()">AI接続設定を保存</button>
         <p style="font-size:11px;color:var(--text-sub);line-height:1.55;margin:9px 0 0;">※自動切り替えは、利用制限（429）や一時障害（5xx）のときだけ予備AIへ切り替えます。認証エラーなどは誤課金防止のため自動で切り替えません。</p>
       </div>
+      <div class="card">
+        <h2 class="card-title"><span>🎙️ ましろの声（Fish Audio）</span></h2>
+        <p style="font-size:12px;color:var(--text-sub);line-height:1.6;margin:0 0 10px;">Fish Audioの可愛い声で喋れるよ♡ APIキーは公開コードには書かず、この端末の中だけに保存します（同期もされません）。使うモデルは無料の <b>s3-pro-free</b> 固定で、声が作れなかったときは今のブラウザの声に自動で戻ります。</p>
+        <div class="form-group">
+          <label class="form-label">声の種類</label>
+          <select id="fishVoiceMode" class="input">
+            <option value="browser">今のブラウザの声</option>
+            <option value="fish">Fish Audioの声</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fish Audio APIキー（この端末だけに保存）</label>
+          <input type="password" id="fishApiKeyInput" class="input" autocomplete="off" placeholder="コピーしたAPIキーを貼り付け">
+        </div>
+        <div class="form-group">
+          <label class="form-label">声のID（任意・空なら標準の声）</label>
+          <input type="text" id="fishVoiceIdInput" class="input" autocomplete="off" placeholder="Fish Audioで選んだ声のモデルID">
+        </div>
+        <div id="fishVoiceStatus" style="font-size:11px;color:var(--text-sub);margin:0 0 9px;">未設定</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="btn btn-primary btn-sm" style="width:100%;" onclick="saveFishVoiceSettings()">声の設定を保存</button>
+          <button class="btn btn-outline btn-sm" style="width:100%;" onclick="testFishVoice()">▶️ テストで喋る</button>
+        </div>
+        <p style="font-size:11px;color:var(--text-sub);line-height:1.55;margin:9px 0 0;">※保存したら「テストで喋る」で確認してね。端末ごとにキーの入力が必要です。</p>
+      </div>
     </div>
   </section>
 </main>
@@ -1271,7 +1296,7 @@ document.addEventListener('pointerdown', (e) => {
 <script src="data.js?v=2026122721"></script>
 <script src="memory.js?v=2026122719"></script>
 <script src="dialogue.js?v=202612431"></script>
-<script src="mashiro.js?v=2026122715"></script>
+<script src="mashiro.js?v=2026122901"></script>
 <script src="tickle.js?v=202612431"></script>
 <script src="logic.js?v=2026122721"></script>
 <script src="ui_mashiro.js?v=2026122715"></script>

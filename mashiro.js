@@ -390,6 +390,7 @@ function updateMashiroAiSettingsUi() {
   if (providerEl) providerEl.value = getMashiroAiProvider();
   if (tokenEl && document.activeElement !== tokenEl) tokenEl.value = getMashiroAiClientToken();
   if (statusEl) statusEl.textContent = getMashiroAiProxyUrl() ? '接続先設定済み（長期記憶・自動要約対応）' : '未設定：サーバー接続先を登録してね';
+  if (typeof updateFishVoiceSettingsUi === 'function') updateFishVoiceSettingsUi();
 }
 function isMashiroAiEnabled() { return !!getMashiroAiProxyUrl(); }
 
@@ -2476,6 +2477,7 @@ function toggleMashiroContinuousTalk() {
     if (typeof showToast === 'function') showToast('🔁 連続会話モードON♡ 話しかけてね♪');
     startMashiroListening();
   } else {
+    if (typeof stopFishVoice === 'function') stopFishVoice();
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     mashiroSpeaking = false;
     if (mashiroRecognition && mashiroListening) { try { mashiroRecognition.stop(); } catch (e) {} }
@@ -2490,9 +2492,73 @@ function startMashiroListening() {
   }, 400);
 }
 
-function speakMashiroText(text) {
-  if (!mashiroVoiceOn || !window.speechSynthesis || !text) { if (mashiroContinuousTalk) setTimeout(startMashiroListening, 600); return; }
-  const clean = String(text)
+// ===== Fish Audioの声（無料モデル s3-pro-free 固定・キーは端末内のみ） =====
+const FISH_VOICE_MODE_STORAGE = 'mashiro_fish_voice_mode';
+const FISH_API_KEY_STORAGE = 'mashiro_fish_api_key';
+const FISH_VOICE_ID_STORAGE = 'mashiro_fish_voice_id';
+let mashiroFishAudio = null;
+let mashiroFishAudioUrl = '';
+let mashiroFishAbort = null;
+let mashiroSpeechSeq = 0;
+
+function getFishVoiceMode() { try { return localStorage.getItem(FISH_VOICE_MODE_STORAGE) === 'fish' ? 'fish' : 'browser'; } catch (e) { return 'browser'; } }
+function getFishApiKey() { try { return String(localStorage.getItem(FISH_API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; } }
+function getFishVoiceId() { try { return String(localStorage.getItem(FISH_VOICE_ID_STORAGE) || '').trim(); } catch (e) { return ''; } }
+
+function updateFishVoiceSettingsUi() {
+  const modeEl = document.getElementById('fishVoiceMode');
+  const keyEl = document.getElementById('fishApiKeyInput');
+  const voiceEl = document.getElementById('fishVoiceIdInput');
+  const statusEl = document.getElementById('fishVoiceStatus');
+  if (!modeEl && !keyEl && !voiceEl && !statusEl) return;
+  if (modeEl) modeEl.value = getFishVoiceMode();
+  if (keyEl && document.activeElement !== keyEl) keyEl.value = getFishApiKey();
+  if (voiceEl && document.activeElement !== voiceEl) voiceEl.value = getFishVoiceId();
+  if (statusEl) {
+    statusEl.textContent = getFishVoiceMode() === 'fish'
+      ? (getFishApiKey() ? 'Fish Audioの声：ON（無料モデル s3-pro-free）' : 'Fish Audioの声：ONだけどAPIキー未入力だよ')
+      : '今のブラウザの声を使っています';
+  }
+}
+
+function saveFishVoiceSettings() {
+  const modeEl = document.getElementById('fishVoiceMode');
+  const keyEl = document.getElementById('fishApiKeyInput');
+  const voiceEl = document.getElementById('fishVoiceIdInput');
+  const mode = modeEl && modeEl.value === 'fish' ? 'fish' : 'browser';
+  const key = String(keyEl?.value || '').trim();
+  const voiceId = String(voiceEl?.value || '').trim();
+  if (mode === 'fish' && !key) {
+    if (typeof showToast === 'function') showToast('Fish AudioのAPIキーを貼り付けてね');
+    return;
+  }
+  try {
+    localStorage.setItem(FISH_VOICE_MODE_STORAGE, mode);
+    if (key) localStorage.setItem(FISH_API_KEY_STORAGE, key); else localStorage.removeItem(FISH_API_KEY_STORAGE);
+    if (voiceId) localStorage.setItem(FISH_VOICE_ID_STORAGE, voiceId); else localStorage.removeItem(FISH_VOICE_ID_STORAGE);
+  } catch (e) {}
+  if (typeof showToast === 'function') showToast(mode === 'fish' ? '🎙️ Fish Audioの声にしたよっ♡' : '🔊 ブラウザの声に戻したよっ');
+  updateFishVoiceSettingsUi();
+}
+
+function testFishVoice() {
+  saveFishVoiceSettings();
+  if (getFishVoiceMode() !== 'fish' || !getFishApiKey()) return;
+  const wasOn = mashiroVoiceOn;
+  mashiroVoiceOn = true;
+  speakMashiroText('おかえり、だいきくん。今日もお疲れ様だよ。ボクはずっと待ってたよ');
+  if (!wasOn) setTimeout(() => { mashiroVoiceOn = false; }, 100);
+}
+
+function stopFishVoice() {
+  mashiroSpeechSeq++;
+  if (mashiroFishAbort) { try { mashiroFishAbort.abort(); } catch (e) {} mashiroFishAbort = null; }
+  if (mashiroFishAudio) { try { mashiroFishAudio.pause(); } catch (e) {} mashiroFishAudio = null; }
+  if (mashiroFishAudioUrl) { try { URL.revokeObjectURL(mashiroFishAudioUrl); } catch (e) {} mashiroFishAudioUrl = ''; }
+}
+
+function cleanMashiroSpeechText(text) {
+  return String(text)
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
     .replace(/[♡♥♪\/／\\|｜]/g, '')
     .replace(/\([^)]*\)/g, '')
@@ -2502,8 +2568,10 @@ function speakMashiroText(text) {
     .replace(/([ぁ-んァ-ヶ])\1{2,}/g, '$1$1')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!clean) { startMashiroListening(); return; }
-  if (mashiroRecognition && mashiroListening) { try { mashiroRecognition.stop(); } catch (e) {} }
+}
+
+function speakWithBrowserVoice(clean) {
+  if (!window.speechSynthesis) { mashiroSpeaking = false; startMashiroListening(); return; }
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(clean);
   utter.lang = 'ja-JP';
@@ -2519,13 +2587,82 @@ function speakMashiroText(text) {
   window.speechSynthesis.speak(utter);
 }
 
+async function speakWithFishVoice(clean, seq) {
+  const apiKey = getFishApiKey();
+  const voiceId = getFishVoiceId();
+  const controller = ('AbortController' in window) ? new AbortController() : null;
+  mashiroFishAbort = controller;
+  const timer = controller ? setTimeout(() => { try { controller.abort(); } catch (e) {} }, 25000) : null;
+  try {
+    const body = { text: clean.slice(0, 500), format: 'mp3', language: 'ja', latency: 'balanced' };
+    if (voiceId) body.reference_id = voiceId;
+    const res = await fetch('https://api.fish.audio/v1/tts', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + apiKey,
+        'Content-Type': 'application/json',
+        'model': 's3-pro-free'
+      },
+      body: JSON.stringify(body),
+      signal: controller ? controller.signal : undefined
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) throw new Error('Fish Audio ' + res.status);
+    const blob = await res.blob();
+    if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
+    if (!blob || blob.size < 100) throw new Error('Fish Audio empty audio');
+    const url = URL.createObjectURL(blob);
+    mashiroFishAudioUrl = url;
+    const audio = new Audio(url);
+    mashiroFishAudio = audio;
+    audio.onended = () => {
+      if (seq !== mashiroSpeechSeq) return;
+      mashiroSpeaking = false;
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      if (mashiroFishAudioUrl === url) mashiroFishAudioUrl = '';
+      startMashiroListening();
+    };
+    audio.onerror = () => {
+      if (seq !== mashiroSpeechSeq) return;
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      if (mashiroFishAudioUrl === url) mashiroFishAudioUrl = '';
+      speakWithBrowserVoice(clean);
+    };
+    await audio.play();
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
+    // 無料枠・キー・通信などの失敗時は、今のブラウザの声に戻す
+    speakWithBrowserVoice(clean);
+  } finally {
+    if (mashiroFishAbort === controller) mashiroFishAbort = null;
+  }
+}
+
+function speakMashiroText(text) {
+  if (!mashiroVoiceOn || !text) { if (mashiroContinuousTalk) setTimeout(startMashiroListening, 600); return; }
+  const clean = cleanMashiroSpeechText(text);
+  if (!clean) { startMashiroListening(); return; }
+  if (mashiroRecognition && mashiroListening) { try { mashiroRecognition.stop(); } catch (e) {} }
+  stopFishVoice();
+  const seq = ++mashiroSpeechSeq;
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  mashiroSpeaking = true;
+  mashiroSpokenCleanText = clean;
+  if (getFishVoiceMode() === 'fish' && getFishApiKey()) {
+    speakWithFishVoice(clean, seq);
+  } else {
+    speakWithBrowserVoice(clean);
+  }
+}
+
 
 function toggleMashiroVoice() {
   mashiroVoiceOn = !mashiroVoiceOn;
   localStorage.setItem('mashiroVoiceOn', mashiroVoiceOn ? '1' : '0');
   const btn = document.getElementById('mashiroVoiceToggleBtn');
   if (btn) btn.textContent = mashiroVoiceOn ? '🔊 声オン中' : '🔇 声オフ中';
-  if (!mashiroVoiceOn && window.speechSynthesis) window.speechSynthesis.cancel();
+  if (!mashiroVoiceOn) { if (typeof stopFishVoice === 'function') stopFishVoice(); if (window.speechSynthesis) window.speechSynthesis.cancel(); mashiroSpeaking = false; }
   if (typeof showToast === 'function') showToast(mashiroVoiceOn ? '🔊 声オン♡ ボクが喋るよ♪' : '🔇 声オフだよっ');
   if (typeof closeChatPopups === 'function') closeChatPopups();
 }
