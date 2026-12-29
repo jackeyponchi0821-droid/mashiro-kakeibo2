@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026122908">
+<link rel="stylesheet" href="style.css?v=2026122911">
 <style>
   #mashiroZoomInner.ui-hidden #mashiroTickleSideZones,
   #mashiroZoomInner.ui-hidden #mashiroTickleLeftZones,
@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.29-10</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.29-11</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -385,8 +385,7 @@
         <button class="icon-btn" onclick="openAddFixedModal()">＋項目追加</button>
       </h2>
       <p style="font-size:12px;color:var(--text-sub);margin:0 0 8px 0;line-height:1.55;">
-        <b>「予算」</b>と<b>「実際」</b>を別々に変更でき、↑↓で並び替えや🗑️で削除も可能です。<br>
-        チェックを入れると<b>「実際」の金額</b>（空欄なら予算額）が確定支出に反映されます。
+        上のまとめで<b>合計・支払済・未払い</b>がすぐ分かります。チェックを入れると<b>「実際」の金額</b>（空欄なら予算額）が確定支出に反映されます。
       </p>
       <div id="fixedCostList"></div>
     </div>
@@ -1307,9 +1306,9 @@ document.addEventListener('pointerdown', (e) => {
 <script src="dialogue.js?v=202612431"></script>
 <script src="mashiro.js?v=2026122908"></script>
 <script src="tickle.js?v=202612431"></script>
-<script src="logic.js?v=2026122721"></script>
+<script src="logic.js?v=2026122911"></script>
 <script src="ui_mashiro.js?v=2026122715"></script>
-<script src="ui.js?v=2026122910"></script>
+<script src="ui.js?v=2026122911"></script>
 <script src="live2d_controller.js?v=2026122906"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 </body>

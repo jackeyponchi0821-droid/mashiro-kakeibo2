@@ -1073,47 +1073,73 @@ function copyAiPrompt(type) {
   });
 }
 
-function compressImageFileForOcr(file, maxSide = 1800, quality = 0.90) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        try {
-          let w = img.width;
-          let h = img.height;
-          if (w > maxSide || h > maxSide) {
-            if (w > h) {
-              h = Math.round(h * (maxSide / w));
-              w = maxSide;
-            } else {
-              w = Math.round(w * (maxSide / h));
-              h = maxSide;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-
-          const dataUrl = canvas.toDataURL('image/jpeg', quality);
-          const base64Data = dataUrl.split(',')[1] || '';
-          resolve({ mimeType: 'image/jpeg', data: base64Data });
-        } catch (err) {
-          reject(err);
-        }
-      };
-      img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
-      img.src = e.target.result;
-    };
-    reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました'));
-    reader.readAsDataURL(file);
-  });
+async function blobToBase64Data(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
 }
 
+// 精度優先：長辺1800px・JPEG品質0.90は変えず、読み込みと変換の待ち時間だけ減らす。
+// すでに十分小さいJPEGは再圧縮せず元のまま送る（画質が落ちない上に速い）。
+async function compressImageFileForOcr(file, maxSide = 1800, quality = 0.90) {
+  let bitmap = null;
+  let objectUrl = '';
+  try {
+    if (typeof createImageBitmap === 'function') {
+      try { bitmap = await createImageBitmap(file); } catch (_) { bitmap = null; }
+    }
+    if (!bitmap) {
+      objectUrl = URL.createObjectURL(file);
+      bitmap = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+        img.src = objectUrl;
+      });
+    }
+    const srcW = bitmap.width;
+    const srcH = bitmap.height;
+    if (!srcW || !srcH) throw new Error('画像の読み込みに失敗しました');
+
+    if (srcW <= maxSide && srcH <= maxSide &&
+        /image\/jpe?g/i.test(file.type || '') && file.size <= 1500000) {
+      return { mimeType: 'image/jpeg', data: await blobToBase64Data(file) };
+    }
+
+    const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+    const w = Math.max(1, Math.round(srcW * scale));
+    const h = Math.max(1, Math.round(srcH * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, w, h);
+
+    const blob = await new Promise((resolve, reject) => {
+      if (typeof canvas.toBlob === 'function') {
+        canvas.toBlob(b => b ? resolve(b) : reject(new Error('画像の変換に失敗しました')), 'image/jpeg', quality);
+      } else {
+        try {
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve({ __base64: dataUrl.split(',')[1] || '' });
+        } catch (err) { reject(err); }
+      }
+    });
+    if (blob && blob.__base64) return { mimeType: 'image/jpeg', data: blob.__base64 };
+    return { mimeType: 'image/jpeg', data: await blobToBase64Data(blob) };
+  } finally {
+    if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
 async function requestVisionOcrFromProxy(promptText, imagePayloads) {
   const proxyUrl = typeof getMashiroAiProxyUrl === 'function' ? getMashiroAiProxyUrl() : '';
   if (!proxyUrl) {
@@ -1178,11 +1204,47 @@ async function handleReceiptImagesUpload(event) {
     statusEl.textContent = `⏳ レシート画像（${files.length}枚）をAIで読み取り＆検算中…`;
   }
 
+  const startedAt = Date.now();
+  const elapsedTimer = statusEl ? setInterval(() => {
+    if (statusEl.dataset.ocrRunning === '1') {
+      const sec = Math.floor((Date.now() - startedAt) / 1000);
+      statusEl.textContent = `⏳ レシート画像（${files.length}枚）をAIで読み取り＆検算中… ${sec}秒`;
+    }
+  }, 1000) : null;
+  if (statusEl) statusEl.dataset.ocrRunning = '1';
   try {
     const targetFiles = files.slice(0, 6);
     const compressedList = await Promise.all(targetFiles.map(f => compressImageFileForOcr(f, 1800, 0.90)));
     const prompt = getAiPromptTemplate('receipt');
-    const extractedText = await requestVisionOcrFromProxy(prompt, compressedList);
+    // 複数枚は1枚ずつ並行して読み取る（最大2件同時）。1枚に集中させるので精度は落とさず、待ち時間だけ短くする。
+    let extractedText = '';
+    if (compressedList.length === 1) {
+      extractedText = await requestVisionOcrFromProxy(prompt, compressedList);
+    } else {
+      const results = new Array(compressedList.length);
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < compressedList.length) {
+          const idx = cursor++;
+          try {
+            results[idx] = { ok: true, text: await requestVisionOcrFromProxy(prompt, [compressedList[idx]]) };
+          } catch (err) {
+            results[idx] = { ok: false, error: err };
+          }
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      const okTexts = results.filter(r => r && r.ok).map(r => r.text.trim()).filter(Boolean);
+      if (okTexts.length === 0) {
+        const firstErr = results.find(r => r && !r.ok);
+        throw firstErr ? firstErr.error : new Error('AIから読み取り結果が返りませんでした');
+      }
+      extractedText = okTexts.join('\n\n');
+      const failedCount = results.filter(r => r && !r.ok).length;
+      if (failedCount > 0) {
+        showToast(`⚠️ ${failedCount}枚は読み取れなかったよ。成功した分だけ入れたね`);
+      }
+    }
 
     const textarea = document.getElementById('receiptTextInput');
     if (textarea) {
@@ -1205,6 +1267,12 @@ async function handleReceiptImagesUpload(event) {
       }
     }
 
+    if (statusEl) {
+      statusEl.dataset.ocrRunning = '';
+      if (elapsedTimer) clearInterval(elapsedTimer);
+      const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      statusEl.textContent += `（${sec}秒）`;
+    }
     if (mismatchCount > 0) {
       if (typeof setMashiroMoodAndSpeech === 'function') {
         setMashiroMoodAndSpeech('worried', `あれっ？読み取った商品の合計とレシートに大きく書かれてる合計金額が合わないみたい…！下の赤枠の検算パネルを確認してみてねっ💦`);
@@ -1214,6 +1282,8 @@ async function handleReceiptImagesUpload(event) {
       showToast(`📸 レシート（${parsedCount}件）を検算OKで読み取ったよっ！`);
     }
   } catch (err) {
+    if (statusEl) statusEl.dataset.ocrRunning = '';
+    if (elapsedTimer) clearInterval(elapsedTimer);
     console.error('Receipt OCR error', err);
     if (statusEl) {
       statusEl.style.color = 'var(--red)';

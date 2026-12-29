@@ -2161,3 +2161,23 @@ html[data-theme="stealth"] .bottom-nav, body.stealth-mode .bottom-nav {
   font-size: 11px; color: var(--text-sub);
 }
 .kpi-mini-rows b { color: var(--text); font-size: 12px; white-space: nowrap; }
+
+/* 固定費見やすさ強化 v2026.12.29-11 */
+.fixed-summary { background:var(--pink-50); border:1.5px solid var(--pink-200); border-radius:14px; padding:10px 12px; margin-bottom:8px; }
+.fixed-summary-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; }
+.fixed-summary-grid .lbl { font-size:10.5px; font-weight:800; color:var(--text-sub); }
+.fixed-summary-grid .val { font-size:16px; font-weight:900; color:var(--text); white-space:nowrap; }
+.fixed-summary-grid .val.unpaid { color:var(--pink-600); }
+.fixed-summary-grid .val.paid { color:var(--mint); }
+.fixed-progress { height:8px; border-radius:999px; background:#fff; border:1px solid var(--pink-200); overflow:hidden; margin-top:9px; }
+.fixed-progress-fill { height:100%; background:var(--pink-500); border-radius:999px; transition:width .35s ease; }
+.fixed-summary-note { margin-top:6px; font-size:11.5px; font-weight:800; color:var(--text-sub); text-align:center; }
+.fixed-status-badge { display:inline-block; font-size:10px; font-weight:900; border-radius:999px; padding:1px 7px; margin-left:5px; vertical-align:1px; }
+.fixed-status-badge.paid { background:#e6f7f0; color:#14936b; }
+.fixed-status-badge.unpaid { background:#fff1f5; color:var(--pink-600); }
+.fixed-diff { font-size:11px; font-weight:800; margin-top:2px; }
+.fixed-diff.over { color:var(--red); }
+.fixed-diff.under { color:#14936b; }
+.fixed-row.is-paid { opacity:.72; }
+.fixed-empty { text-align:center; color:var(--text-sub); font-size:12.5px; padding:14px; }
+@media (max-width:420px){ .fixed-summary-grid .val{font-size:14px;} }

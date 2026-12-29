@@ -1364,15 +1364,34 @@ function renderFixedAndIncomeTab(m) {
   document.getElementById('fixedRakutenCharge').value = raw.rakutenCharge ?? 0;
 
   const subBox = document.getElementById('scheduledSubsList');
-  const subs = raw.scheduledSubs || [];
-  subBox.innerHTML = subs.map(s => {
+  const subs = [...(raw.scheduledSubs || [])].sort((a, b) =>
+    (Number(a.day) || 99) - (Number(b.day) || 99) || String(a.name).localeCompare(String(b.name), 'ja'));
+  const subTotal = subs.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+  const subPaid = subs.filter(x => x.paid);
+  const subUnpaid = subs.filter(x => !x.paid);
+  const subPaidTotal = subPaid.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+  const subUnpaidTotal = subTotal - subPaidTotal;
+  const todayISO = typeof getTodayISO === 'function' ? getTodayISO() : '';
+  const isCurrentMonth = todayISO.startsWith(appData.currentMonth);
+  const todayDay = isCurrentMonth ? Number(todayISO.slice(8, 10)) : 1;
+  const nextSub = subUnpaid.find(x => (Number(x.day) || 99) >= todayDay) || subUnpaid[0];
+  const subSummary = subs.length ? `
+    <div class="fixed-summary">
+      <div class="fixed-summary-grid">
+        <div><div class="lbl">合計（${subs.length}件）</div><div class="val">${fmtYen(subTotal)}</div></div>
+        <div><div class="lbl">支払済（${subPaid.length}件）</div><div class="val paid">${fmtYen(subPaidTotal)}</div></div>
+        <div><div class="lbl">未払い（${subUnpaid.length}件）</div><div class="val unpaid">${fmtYen(subUnpaidTotal)}</div></div>
+      </div>
+      <div class="fixed-summary-note">${nextSub ? `次の引き落とし：${nextSub.day}日 ${escapeHtml(nextSub.name)} ${fmtYen(nextSub.amount)}` : '✨ 全部支払済だよ'}</div>
+    </div>` : '<div class="fixed-empty">引き落とし予定はまだないよ</div>';
+  subBox.innerHTML = subSummary + subs.map(s => {
     const jsId = escapeHtml(escapeJsStr(s.id));
     return `
-      <div class="fixed-row">
+      <div class="fixed-row ${s.paid ? 'is-paid' : ''}">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <input type="checkbox" class="fixed-check" ${s.paid ? 'checked' : ''} onchange="toggleScheduledSubPaid('${jsId}', this.checked)">
           <div style="min-width:0;">
-            <div style="font-weight:800;font-size:13.5px;${s.paid ? 'text-decoration:line-through;opacity:0.6;' : ''}">${escapeHtml(s.name)}</div>
+            <div style="font-weight:800;font-size:13.5px;${s.paid ? 'text-decoration:line-through;opacity:0.6;' : ''}">${escapeHtml(s.name)}<span class="fixed-status-badge ${s.paid ? 'paid' : 'unpaid'}">${s.paid ? '支払済' : '未払い'}</span></div>
             <div style="font-size:11px;color:var(--text-sub);">毎月${s.day}日 ／ ${escapeHtml(s.payment)} ／ ${escapeHtml(s.category)}</div>
           </div>
         </div>
@@ -1389,14 +1408,35 @@ function renderFixedAndIncomeTab(m) {
 
   const fixBox = document.getElementById('fixedCostList');
   const totalFixedCount = raw.fixedCosts.length;
-  fixBox.innerHTML = raw.fixedCosts.map((f, idx) => {
+  const fixedBudgetTotal = raw.fixedCosts.reduce((sum, f) => sum + (Number(f.budget) || 0), 0);
+  const fixedEffectiveTotal = raw.fixedCosts.reduce((sum, f) => sum + getFixedEffectiveAmount(f), 0);
+  const fixedPaidItems = raw.fixedCosts.filter(f => f.paid);
+  const fixedUnpaidItems = raw.fixedCosts.filter(f => !f.paid);
+  const fixedPaidTotal = fixedPaidItems.reduce((sum, f) => sum + getFixedEffectiveAmount(f), 0);
+  const fixedUnpaidTotal = fixedEffectiveTotal - fixedPaidTotal;
+  const fixedPaidPct = fixedEffectiveTotal > 0 ? Math.min(100, Math.round(fixedPaidTotal / fixedEffectiveTotal * 100)) : 0;
+  const fixedDiffTotal = fixedEffectiveTotal - fixedBudgetTotal;
+  const fixedSummary = totalFixedCount ? `
+    <div class="fixed-summary">
+      <div class="fixed-summary-grid">
+        <div><div class="lbl">合計（${totalFixedCount}件）</div><div class="val">${fmtYen(fixedEffectiveTotal)}</div></div>
+        <div><div class="lbl">支払済（${fixedPaidItems.length}件）</div><div class="val paid">${fmtYen(fixedPaidTotal)}</div></div>
+        <div><div class="lbl">未払い（${fixedUnpaidItems.length}件）</div><div class="val unpaid">${fmtYen(fixedUnpaidTotal)}</div></div>
+      </div>
+      <div class="fixed-progress"><div class="fixed-progress-fill" style="width:${fixedPaidPct}%"></div></div>
+      <div class="fixed-summary-note">支払済 ${fixedPaidPct}% ／ 予算合計 ${fmtYen(fixedBudgetTotal)}${fixedDiffTotal !== 0 ? `（予算より${fixedDiffTotal > 0 ? '+' : ''}${fmtYen(fixedDiffTotal)}）` : ''}</div>
+    </div>` : '<div class="fixed-empty">固定費はまだないよ</div>';
+  fixBox.innerHTML = fixedSummary + raw.fixedCosts.map((f, idx) => {
     const jsId = escapeHtml(escapeJsStr(f.id));
+    const effective = getFixedEffectiveAmount(f);
+    const diff = effective - (Number(f.budget) || 0);
     return `
-      <div class="fixed-row">
+      <div class="fixed-row ${f.paid ? 'is-paid' : ''}">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <input type="checkbox" class="fixed-check" ${f.paid ? 'checked' : ''} onchange="toggleFixedPaid('${jsId}', this.checked)">
           <div style="min-width:0;">
-            <div style="font-weight:800;font-size:13.5px;${f.paid ? 'color:var(--pink-600);' : ''}">${escapeHtml(f.name)}</div>
+            <div style="font-weight:800;font-size:13.5px;${f.paid ? 'color:var(--pink-600);' : ''}">${escapeHtml(f.name)}<span class="fixed-status-badge ${f.paid ? 'paid' : 'unpaid'}">${f.paid ? '支払済' : '未払い'}</span></div>
+            ${diff !== 0 ? `<div class="fixed-diff ${diff > 0 ? 'over' : 'under'}">予算より${diff > 0 ? '+' : ''}${fmtYen(diff)}</div>` : ''}
             <div class="fixed-actions-row">
               ${idx > 0 ? `<button type="button" class="mini-action-btn" onclick="moveFixedCostItem(${idx}, -1)" title="上へ">↑</button>` : ''}
               ${idx < totalFixedCount - 1 ? `<button type="button" class="mini-action-btn" onclick="moveFixedCostItem(${idx}, 1)" title="下へ">↓</button>` : ''}
@@ -1418,7 +1458,6 @@ function renderFixedAndIncomeTab(m) {
     `;
   }).join('');
 }
-
 function saveIncomeSavings() {
   const raw = getMonthData();
   raw.income.salary = Number(document.getElementById('incSalary').value) || 0;
