@@ -2571,10 +2571,10 @@ function saveFishVoiceSettings() {
 function testFishVoice() {
   saveFishVoiceSettings();
   if (getFishVoiceMode() !== 'fish' || !getFishApiKey()) return;
-  const wasOn = mashiroVoiceOn;
   mashiroVoiceOn = true;
+  const presetName = getFishVoicePresetName(getFishVoiceId());
+  if (typeof showToast === 'function') showToast('🎙️ ' + (presetName || '標準の声') + 'でテストするよっ♡');
   speakMashiroText('おかえり、だいきくん。今日もお疲れ様だよ。ボクはずっと待ってたよ');
-  if (!wasOn) setTimeout(() => { mashiroVoiceOn = false; }, 100);
 }
 
 function stopFishVoice() {
@@ -2621,7 +2621,7 @@ async function speakWithFishVoice(clean, seq) {
   mashiroFishAbort = controller;
   const timer = controller ? setTimeout(() => { try { controller.abort(); } catch (e) {} }, 25000) : null;
   try {
-    const body = { text: clean.slice(0, 500), format: 'mp3', language: 'ja', latency: 'balanced' };
+    const body = { text: clean.slice(0, 500), format: 'mp3' };
     if (voiceId) body.reference_id = voiceId;
     const res = await fetch('https://api.fish.audio/v1/tts', {
       method: 'POST',
@@ -2634,7 +2634,7 @@ async function speakWithFishVoice(clean, seq) {
       signal: controller ? controller.signal : undefined
     });
     if (timer) clearTimeout(timer);
-    if (!res.ok) throw new Error('Fish Audio ' + res.status);
+    if (!res.ok) { const t = await res.text().catch(() => ''); throw new Error('Fish Audio ' + res.status + ' ' + t.slice(0, 120)); }
     const blob = await res.blob();
     if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
     if (!blob || blob.size < 100) throw new Error('Fish Audio empty audio');
@@ -2659,7 +2659,10 @@ async function speakWithFishVoice(clean, seq) {
   } catch (e) {
     if (timer) clearTimeout(timer);
     if (seq !== mashiroSpeechSeq || !mashiroVoiceOn) return;
-    // 無料枠・キー・通信などの失敗時は、今のブラウザの声に戻す
+    // 失敗を隠さず理由を表示してから、今のブラウザの声に戻す
+    const statusEl = document.getElementById('fishVoiceStatus');
+    if (statusEl) statusEl.textContent = 'Fish Audio失敗：' + (e && e.message ? e.message : e) + '（ブラウザの声で喋るよ）';
+    if (typeof showToast === 'function') showToast('Fish Audio失敗：' + (e && e.message ? e.message : e));
     speakWithBrowserVoice(clean);
   } finally {
     if (mashiroFishAbort === controller) mashiroFishAbort = null;
