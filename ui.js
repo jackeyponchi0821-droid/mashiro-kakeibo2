@@ -1847,8 +1847,8 @@ function openCreditCardDetailModal() {
     .sort((a, b) => Number(b.day) - Number(a.day));
 
   // クレカ払い対象の固定費（0円の項目は明細表示から除外）
-  const cardFixedPaid = (m.fixedCosts || []).filter(f => f.paid && isCardFixedItem(f.name) && getFixedEffectiveAmount(f) > 0);
-  const cardFixedUnpaid = (m.fixedCosts || []).filter(f => !f.paid && isCardFixedItem(f.name) && getFixedEffectiveAmount(f) > 0);
+  const cardFixedPaid = (m.fixedCosts || []).filter(f => f.paid && isCardFixedItem(f) && getFixedEffectiveAmount(f) > 0);
+  const cardFixedUnpaid = (m.fixedCosts || []).filter(f => !f.paid && isCardFixedItem(f) && getFixedEffectiveAmount(f) > 0);
   const nisaAmt = Number(m.nisaCardAmount) || 0;
 
   const hasCharge = m.rakutenCharge > 0;

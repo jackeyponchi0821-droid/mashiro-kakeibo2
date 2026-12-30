@@ -1,8 +1,11 @@
 const LAST_BACKUP_STORAGE_KEY = 'mashiro_kakeibo_last_backup_iso';
 const LEARNED_SUBCAT_DICT_KEY = 'mashiro_learned_subcat_dict_v1';
 
-function isCardFixedItem(name) {
-  return /(スマホ|携帯|自動車保険|保険|nisa)/i.test(String(name || ''));
+function isCardFixedItem(item) {
+  const f = (item && typeof item === 'object') ? item : { name: item };
+  const payment = String(f.payment || '').trim();
+  if (payment) return payment === 'クレジット';
+  return /(スマホ|携帯|自動車保険|保険|nisa)/i.test(String(f.name || ''));
 }
 
 function getLastBackupDate() {
@@ -551,7 +554,7 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   let fixedCardUnpaidTotal = 0;
   let hasActiveNisaInFixed = false;
   (m.fixedCosts || []).forEach(f => {
-    if (isCardFixedItem(f.name)) {
+    if (isCardFixedItem(f)) {
       const amt = getFixedEffectiveAmount(f);
       if (/nisa/i.test(String(f.name || '')) && amt > 0) {
         hasActiveNisaInFixed = true;
