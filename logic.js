@@ -1762,12 +1762,12 @@ async function exportFullBackup() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `mashiro_kakeibo_backup_${getTodayISO()}.json`;
+  a.download = `${(appData && appData.stealthMode) ? 'kakeibo' : 'mashiro_kakeibo'}_backup_${getTodayISO()}.json`;
   a.click();
   URL.revokeObjectURL(url);
   setLastBackupDate(getTodayISO());
   if (typeof renderExportTab === 'function') renderExportTab();
-  showToast('💾 全データ・記憶＆学習辞書・着せ替え画像をバックアップ保存したよっ♡');
+  showToast((appData && appData.stealthMode) ? '💾 バックアップを保存しました' : '💾 全データ・記憶＆学習辞書・着せ替え画像をバックアップ保存したよっ♡');
 }
 
 async function applyFullBackupPayload(parsed) {
@@ -1843,9 +1843,9 @@ function importFullBackup(event) {
         showToast('⚠️ バックアップファイルの形式が違うみたい…');
         return;
       }
-      if (!confirm('現在の家計簿データ・マシロの記憶・AI接続設定・衣装画像をバックアップの内容で上書き復元しますか？')) return;
+      if (!confirm((appData && appData.stealthMode) ? '現在の家計簿データをバックアップの内容で上書き復元しますか？' : '現在の家計簿データ・マシロの記憶・AI接続設定・衣装画像をバックアップの内容で上書き復元しますか？')) return;
       await applyFullBackupPayload(parsed);
-      showToast('💖 バックアップから全データ・記憶・学習辞書・画像を復元したよっ！');
+      showToast((appData && appData.stealthMode) ? 'バックアップから復元しました' : '💖 バックアップから全データ・記憶・学習辞書・画像を復元したよっ！');
     } catch (err) {
       showToast('⚠️ 読み込みに失敗しちゃった…');
     }

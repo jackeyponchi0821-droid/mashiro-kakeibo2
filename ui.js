@@ -144,6 +144,12 @@ function applyStealthUIState() {
   const toggleBtn = document.getElementById('stealthToggleBtn');
   const scrollIcon = document.getElementById('scrollTopIcon');
   const kpiRemainingLabel = document.querySelector('#kpiGrid .kpi-box.highlight .kpi-label');
+  const fullBackupDesc = document.getElementById('fullBackupDescText');
+  if (fullBackupDesc) {
+    fullBackupDesc.textContent = isStealth
+      ? '家計簿データをJSONファイルで丸ごと保存・復元できます。'
+      : '家計簿・マシロの記憶・人格設定・衣装画像をJSONファイルで丸ごと保存・復元できます。';
+  }
   const appleTitleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
   const navChat = document.getElementById('nav-chat');
 
