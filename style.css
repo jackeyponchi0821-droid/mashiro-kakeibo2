@@ -168,6 +168,7 @@ body.stealth-mode .bottom-nav {
 
 html {
   scroll-behavior: smooth;
+  background: var(--card);
 }
 
 body {
@@ -1325,8 +1326,7 @@ body.chat-tab-locked .line-room-card {
   left: 0;
   right: 0;
   z-index: 60;
-  background: var(--header-bg);
-  backdrop-filter: blur(12px);
+  background: var(--card);
   border-top: 1.5px solid var(--border);
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -2070,7 +2070,7 @@ body.chat-tab-locked:has(#mashiroRoomCard.chat-ui-hidden) .app-header {
 html[data-theme="stealth"], html[data-theme="stealth"] body,
 body.stealth-mode { background: #f1f5f9 !important; }
 html[data-theme="stealth"] .bottom-nav, body.stealth-mode .bottom-nav {
-  background: rgba(255,255,255,0.97) !important;
+  background: #ffffff !important;
   border-top: 1px solid #cbd5e1 !important;
 }
 
