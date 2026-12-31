@@ -1886,6 +1886,15 @@ let syncUploadPending = false;
 let syncConflictDialogPromise = null;
 let syncConflictDismissedSha = '';
 let lastAutoSyncErrorToastAt = 0;
+let syncDirtySuppressionDepth = 0;
+
+// 起動時の自動処理（今月分作成・定期予定計上）など、サーバー読み込み前の
+// 保存では未保存印を新規に付けず、自動アップロードも予約しないための抑止。
+// 既に付いている未保存印は消さない（本物の未保存変更を守る）。
+function runWithoutSyncDirty(fn) {
+  syncDirtySuppressionDepth++;
+  try { return fn(); } finally { syncDirtySuppressionDepth--; }
+}
 
 function markSyncDirty() {
   try { localStorage.setItem(SYNC_DIRTY_KEY, new Date().toISOString()); } catch (_) {}
@@ -1953,30 +1962,30 @@ function showSyncConflictDialog(remote) {
   return syncConflictDialogPromise;
 }
 async function applyRemoteSyncData(remote) {
-  let createdCurrentMonth = false;
+  let changedOnApply = false;
   autoSyncApplying = true;
   try {
     await applyFullBackupPayload(remote.data);
-    // 同期データが前月までの場合でも、月替わり直後の起動で今月分が消えないようにする
-    if (ensureCurrentMonthOnStartup()) {
-      createdCurrentMonth = true;
-      processAutoScheduledSubs();
-      renderAll();
-    }
+    // 起動時に抑止した今月分作成・定期予定計上を、サーバーデータ適用後に
+    // あらためて実行する（起動時の計上が上書きで消えないようにする）
+    const createdCurrentMonth = ensureCurrentMonthOnStartup();
+    const autoRecorded = processAutoScheduledSubs();
+    changedOnApply = createdCurrentMonth || autoRecorded.length > 0;
+    if (changedOnApply) renderAll();
   } finally {
     autoSyncApplying = false;
   }
   if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
   if (remote.data.syncedAt) localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt);
-  if (createdCurrentMonth) {
-    // 今月分を作った分はサーバーにまだないので未保存として残し、自動保存する
+  if (changedOnApply) {
+    // 今月分作成・定期予定計上の分はサーバーにまだないので未保存として残し、自動保存する
     markSyncDirty();
     scheduleAutoSyncUpload();
   } else {
     clearSyncDirty();
   }
   syncConflictDismissedSha = '';
-  return createdCurrentMonth;
+  return changedOnApply;
 }
 
 function getSyncConfig() {
@@ -2212,7 +2221,7 @@ function renderMashiroCalendar() {
 // 自動保存：データが変わったら少し待ってGitHubへ保存
 let autoSyncUploadTimer = null;
 function scheduleAutoSyncUpload() {
-  if (autoSyncApplying) return;
+  if (autoSyncApplying || syncDirtySuppressionDepth > 0) return;
   markSyncDirty();
   syncConflictDismissedSha = '';
   clearTimeout(autoSyncUploadTimer);

@@ -2600,9 +2600,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (typeof loadMashiroShyState === 'function') loadMashiroShyState();
   applyStealthUIState();
-  // 月が変わっていたら今月分を自動作成して表示月を今月に切り替える
-  const createdCurrentMonth = typeof ensureCurrentMonthOnStartup === 'function' && ensureCurrentMonthOnStartup();
-  const autoRecorded = processAutoScheduledSubs();
+  // 月が変わっていたら今月分を自動作成して表示月を今月に切り替える。
+  // サーバー読み込み（autoSyncDownload）より前の保存なので、未保存印は
+  // 付けず自動アップロードも予約しない（読み込み適用後にあらためて実行される）。
+  const runStartupSyncSafe = typeof runWithoutSyncDirty === 'function' ? runWithoutSyncDirty : (fn) => fn();
+  const { createdCurrentMonth, autoRecorded } = runStartupSyncSafe(() => ({
+    createdCurrentMonth: typeof ensureCurrentMonthOnStartup === 'function' && ensureCurrentMonthOnStartup(),
+    autoRecorded: processAutoScheduledSubs()
+  }));
   if (createdCurrentMonth) {
     const [cy, cm] = appData.currentMonth.split('-');
     showToast(`📅 ${cy}年${Number(cm)}月の家計簿を作ったよっ♡`);
