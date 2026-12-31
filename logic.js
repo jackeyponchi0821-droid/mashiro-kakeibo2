@@ -487,7 +487,7 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const fixedUnpaidTotal = m.fixedCosts.filter(f => !f.paid).reduce((s, f) => s + getFixedEffectiveAmount(f), 0);
 
   const rentItem = (m.fixedCosts || []).find(f => f.id === 'f1' || f.id === 'f_rent' || String(f.name || '').includes('家賃'));
-  const rentAmount = rentItem ? getFixedEffectiveAmount(rentItem) : 55000;
+  const rentAmount = rentItem ? getFixedEffectiveAmount(rentItem) : 0;
 
   const varByCat = {};
   MAIN_CATEGORIES.forEach(c => varByCat[c] = 0);
@@ -546,9 +546,9 @@ function calcMonthMetrics(monthKey = appData.currentMonth) {
   const varBudgetTotal = Object.values(m.variableBudgets).reduce((s, v) => s + (Number(v) || 0), 0);
   const varSpentProjected = varBudgetTotal;
 
-  const rakutenTargetPool = (m.rakutenTargetPool !== undefined && m.rakutenTargetPool !== null) ? Number(m.rakutenTargetPool) : 35000;
+  const rakutenTargetPool = (m.rakutenTargetPool !== undefined && m.rakutenTargetPool !== null) ? Number(m.rakutenTargetPool) : 0;
   const rakutenCarryover = Number(m.rakutenCarryover) || 0;
-  const rakutenCharge = (m.rakutenCharge !== undefined && m.rakutenCharge !== null) ? Number(m.rakutenCharge) : 35000;
+  const rakutenCharge = (m.rakutenCharge !== undefined && m.rakutenCharge !== null) ? Number(m.rakutenCharge) : 0;
   const rakutenAvailable = rakutenCarryover + rakutenCharge;
   const rakutenSpentConfirmed = byPay['楽天ペイ'] || 0;
   const rakutenBalance = rakutenAvailable - rakutenSpentConfirmed;
@@ -1616,12 +1616,12 @@ function ensureMonthExists(monthKey) {
   const prev = appData.months[prevKey];
   const prevMetrics = calcMonthMetrics(prevKey);
   const carry = prevMetrics ? Math.max(0, Math.round(prevMetrics.rakutenBalance)) : 0;
-  const targetPool = prev ? (Number(prev.rakutenTargetPool) || 35000) : 35000;
+  const targetPool = prev && typeof prev.rakutenTargetPool === 'number' ? prev.rakutenTargetPool : 0;
   const suggestedCharge = Math.max(0, targetPool - carry);
 
   appData.months[monthKey] = {
-    income: prev ? { ...prev.income, bonus: 0 } : { salary: 200140, bonus: 0, other: 0 },
-    savings: prev ? { ...prev.savings } : { kiyo: 119138, nisa: 0 },
+    income: prev ? { ...prev.income, bonus: 0 } : { salary: 0, bonus: 0, other: 0 },
+    savings: prev ? { ...prev.savings } : { kiyo: 0, nisa: 0 },
     rakutenTargetPool: targetPool,
     rakutenCarryover: carry,
     rakutenCharge: suggestedCharge,
@@ -1633,7 +1633,7 @@ function ensureMonthExists(monthKey) {
       : getInitialData().months['2026-12'].fixedCosts,
     variableBudgets: prev
       ? { ...prev.variableBudgets }
-      : { '食費、日用品': 35000, 'サブスク': 3585, '娯楽等': 20000, '雑費': 5000, 'ガソリン': 3000 },
+      : { '食費、日用品': 0, 'サブスク': 0, '娯楽等': 0, '雑費': 0, 'ガソリン': 0 },
     transactions: []
   };
 }
@@ -1879,6 +1879,105 @@ function importFullBackup(event) {
 // ===== GitHub非公開リポジトリ同期（Cloudflare Worker経由） =====
 const SYNC_SHA_KEY = 'mashiro_kakeibo_sync_sha';
 const SYNC_AT_KEY = 'mashiro_kakeibo_last_sync_iso';
+const SYNC_DIRTY_KEY = 'mashiro_kakeibo_sync_dirty';
+let autoSyncApplying = false;
+let syncUploadInFlight = false;
+let syncUploadPending = false;
+let syncConflictDialogPromise = null;
+let syncConflictDismissedSha = '';
+let lastAutoSyncErrorToastAt = 0;
+
+function markSyncDirty() {
+  try { localStorage.setItem(SYNC_DIRTY_KEY, new Date().toISOString()); } catch (_) {}
+}
+function getSyncDirtyToken() {
+  try { return localStorage.getItem(SYNC_DIRTY_KEY) || ''; } catch (_) { return ''; }
+}
+function hasSyncDirty() { return !!getSyncDirtyToken(); }
+function clearSyncDirty() {
+  try { localStorage.removeItem(SYNC_DIRTY_KEY); } catch (_) {}
+}
+function clearSyncDirtyIfUnchanged(token) {
+  if (getSyncDirtyToken() === token) clearSyncDirty();
+}
+function reportSyncError(err, manual) {
+  const msg = (err && err.message) ? err.message : String(err || '同期に失敗したよ');
+  setSyncStatus('⚠️ 同期に失敗したよ：' + msg);
+  const now = Date.now();
+  if (manual || now - lastAutoSyncErrorToastAt > 60000) {
+    lastAutoSyncErrorToastAt = now;
+    if (typeof showToast === 'function') showToast('⚠️ 同期に失敗したよ：' + msg);
+  }
+}
+// サーバー状態の判定（手動・自動で共通）
+// empty: サーバーにデータなし（初回） / match: 端末のshaと一致 / conflict: 不一致または端末にshaなし
+function getSyncConflictState(remote) {
+  if (!remote || !remote.data || !remote.data.months) return 'empty';
+  const knownSha = localStorage.getItem(SYNC_SHA_KEY) || '';
+  if (knownSha && remote.sha && remote.sha === knownSha) return 'match';
+  return 'conflict';
+}
+function showSyncConflictDialog(remote) {
+  if (syncConflictDialogPromise) return syncConflictDialogPromise;
+  const when = remote && remote.data && remote.data.syncedAt
+    ? new Date(remote.data.syncedAt).toLocaleString('ja-JP') : '不明';
+  syncConflictDialogPromise = new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:var(--card,#fff);color:var(--text,#333);border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,0.25);';
+    const title = document.createElement('div');
+    title.style.cssText = 'font-weight:900;font-size:16px;margin-bottom:8px;';
+    title.textContent = '☁️ 同期データが食い違ってるよ';
+    const body = document.createElement('div');
+    body.style.cssText = 'font-size:13px;line-height:1.6;margin-bottom:16px;';
+    body.textContent = 'サーバーには別の端末で更新されたデータ（' + when + ' 保存）があるみたい。この端末にも未保存の変更があるから、どちらを残すか選んでね。';
+    box.appendChild(title);
+    box.appendChild(body);
+    const finish = (choice) => { overlay.remove(); syncConflictDialogPromise = null; resolve(choice); };
+    const mkBtn = (label, cls, choice) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.style.cssText = 'width:100%;margin-bottom:8px;';
+      b.textContent = label;
+      b.addEventListener('click', () => finish(choice));
+      return b;
+    };
+    box.appendChild(mkBtn('☁️ サーバーを読み込む', 'btn btn-primary btn-sm', 'download'));
+    box.appendChild(mkBtn('📱 この端末で上書き', 'btn btn-soft btn-sm', 'overwrite'));
+    box.appendChild(mkBtn('あとで決める', 'btn btn-soft btn-sm', 'cancel'));
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+  });
+  return syncConflictDialogPromise;
+}
+async function applyRemoteSyncData(remote) {
+  let createdCurrentMonth = false;
+  autoSyncApplying = true;
+  try {
+    await applyFullBackupPayload(remote.data);
+    // 同期データが前月までの場合でも、月替わり直後の起動で今月分が消えないようにする
+    if (ensureCurrentMonthOnStartup()) {
+      createdCurrentMonth = true;
+      processAutoScheduledSubs();
+      renderAll();
+    }
+  } finally {
+    autoSyncApplying = false;
+  }
+  if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
+  if (remote.data.syncedAt) localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt);
+  if (createdCurrentMonth) {
+    // 今月分を作った分はサーバーにまだないので未保存として残し、自動保存する
+    markSyncDirty();
+    scheduleAutoSyncUpload();
+  } else {
+    clearSyncDirty();
+  }
+  syncConflictDismissedSha = '';
+  return createdCurrentMonth;
+}
 
 function getSyncConfig() {
   const urlEl = document.getElementById('syncWorkerUrlInput');
@@ -1918,27 +2017,58 @@ async function syncFetch(method, bodyObj) {
   return data;
 }
 
-async function syncUploadToGitHub() {
+async function performSyncUpload(manual) {
+  const { proxyUrl, clientToken } = getSyncConfig();
+  if (!proxyUrl || !clientToken) {
+    if (manual) reportSyncError(new Error('同期用のURLと合言葉を先に入れてね'), true);
+    return false;
+  }
+  if (syncUploadInFlight) { syncUploadPending = true; return false; }
+  syncUploadInFlight = true;
+  const dirtyTokenAtStart = getSyncDirtyToken();
   try {
-    setSyncStatus('☁️ アップロード中…');
+    if (manual) setSyncStatus('☁️ アップロード中…');
     const remote = await syncFetch('GET');
-    const knownSha = localStorage.getItem(SYNC_SHA_KEY) || '';
-    if (remote.data && knownSha && remote.sha !== knownSha) {
-      if (!confirm('別の端末で更新されたデータがあるみたい。この端末のデータで上書きしちゃうけど、いい？')) {
-        setSyncStatus('アップロードをやめたよ');
-        return;
+    const state = getSyncConflictState(remote);
+    if (state === 'conflict') {
+      const choice = await showSyncConflictDialog(remote);
+      if (choice === 'cancel') {
+        syncConflictDismissedSha = remote.sha || '';
+        setSyncStatus('⚠️ 同期の食い違いが未解決だよ（未保存の変更あり）');
+        if (typeof showToast === 'function') showToast('⚠️ 同期を保留したよ。未保存の変更はこの端末に残ってるよ');
+        return false;
       }
+      if (choice === 'download') {
+        await applyRemoteSyncData(remote);
+        setSyncStatus('☁️ サーバーのデータを読み込んだよっ♡');
+        if (typeof showToast === 'function') showToast('☁️ サーバーのデータを読み込んだよっ♡');
+        return true;
+      }
+      // choice === 'overwrite' のときだけ、選んだ上でサーバーのshaを使って上書きする
     }
     const payload = await buildFullBackupPayload({ lightImages: true });
     const result = await syncFetch('PUT', { data: payload, sha: remote.sha || undefined });
     if (result.sha) localStorage.setItem(SYNC_SHA_KEY, result.sha);
     localStorage.setItem(SYNC_AT_KEY, payload.syncedAt);
-    setSyncStatus('☁️ 最終同期：' + new Date(payload.syncedAt).toLocaleString('ja-JP'));
-    showToast('☁️ GitHubにデータを保存したよっ♡');
+    clearSyncDirtyIfUnchanged(dirtyTokenAtStart);
+    syncConflictDismissedSha = '';
+    setSyncStatus('☁️ ' + (manual ? '最終同期：' : '自動で保存したよっ♡ ') + new Date(payload.syncedAt).toLocaleString('ja-JP'));
+    if (manual && typeof showToast === 'function') showToast('☁️ GitHubにデータを保存したよっ♡');
+    return true;
   } catch (err) {
-    setSyncStatus('⚠️ ' + err.message);
-    showToast('⚠️ ' + err.message);
+    reportSyncError(err, manual);
+    return false;
+  } finally {
+    syncUploadInFlight = false;
+    if (syncUploadPending) {
+      syncUploadPending = false;
+      if (getSyncDirtyToken() !== dirtyTokenAtStart) setTimeout(autoSyncUpload, 0);
+    }
   }
+}
+
+async function syncUploadToGitHub() {
+  return performSyncUpload(true);
 }
 
 async function syncDownloadFromGitHub() {
@@ -1950,21 +2080,28 @@ async function syncDownloadFromGitHub() {
       showToast('⚠️ GitHubにまだデータがないよ');
       return;
     }
-    const when = remote.data.syncedAt ? new Date(remote.data.syncedAt).toLocaleString('ja-JP') : '不明';
-    if (!confirm('GitHubのデータ（' + when + ' 保存）で、この端末のデータを上書きするよ。いい？')) {
-      setSyncStatus('ダウンロードをやめたよ');
-      return;
+    if (hasSyncDirty() && getSyncConflictState(remote) === 'conflict') {
+      const choice = await showSyncConflictDialog(remote);
+      if (choice === 'cancel') {
+        syncConflictDismissedSha = remote.sha || '';
+        setSyncStatus('⚠️ 同期の食い違いが未解決だよ（未保存の変更あり）');
+        return;
+      }
+      if (choice === 'overwrite') { await performSyncUpload(true); return; }
+      // choice === 'download' は下で読み込む
+    } else {
+      const when = remote.data.syncedAt ? new Date(remote.data.syncedAt).toLocaleString('ja-JP') : '不明';
+      if (!confirm('GitHubのデータ（' + when + ' 保存）で、この端末のデータを上書きするよ。いい？')) {
+        setSyncStatus('ダウンロードをやめたよ');
+        return;
+      }
     }
-    autoSyncApplying = true;
-    await applyFullBackupPayload(remote.data);
-    autoSyncApplying = false;
-    if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
-    localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt || new Date().toISOString());
+    await applyRemoteSyncData(remote);
+    const when = remote.data.syncedAt ? new Date(remote.data.syncedAt).toLocaleString('ja-JP') : '不明';
     setSyncStatus('☁️ 最終同期：' + when);
     showToast('☁️ GitHubからデータを読み込んだよっ♡');
   } catch (err) {
-    setSyncStatus('⚠️ ' + err.message);
-    showToast('⚠️ ' + err.message);
+    reportSyncError(err, true);
   }
 }
 
@@ -1973,23 +2110,38 @@ async function autoSyncDownload() {
   try {
     const { proxyUrl, clientToken } = getSyncConfig();
     if (!proxyUrl || !clientToken) return;
+    if (syncUploadInFlight || syncConflictDialogPromise) return;
     const remote = await syncFetch('GET');
     if (!remote.data || !remote.data.months) return;
-    const knownSha = localStorage.getItem(SYNC_SHA_KEY) || '';
-    if (remote.sha && remote.sha === knownSha) return;
-    autoSyncApplying = true;
-    await applyFullBackupPayload(remote.data);
-    autoSyncApplying = false;
-    // 同期データが前月までの場合でも、月替わり直後の起動で今月分が消えないようにする
-    if (ensureCurrentMonthOnStartup()) {
-      processAutoScheduledSubs();
-      renderAll();
+    const state = getSyncConflictState(remote);
+    if (state === 'match') {
+      if (hasSyncDirty()) await autoSyncUpload();
+      return;
     }
-    if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
-    if (remote.data.syncedAt) localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt);
+    if (hasSyncDirty()) {
+      // 未保存の変更がある間は勝手に上書きせず、選択画面を出す
+      if (syncConflictDismissedSha && remote.sha === syncConflictDismissedSha) {
+        setSyncStatus('⚠️ 同期の食い違いが未解決だよ（未保存の変更あり）');
+        return;
+      }
+      const choice = await showSyncConflictDialog(remote);
+      if (choice === 'cancel') {
+        syncConflictDismissedSha = remote.sha || '';
+        setSyncStatus('⚠️ 同期の食い違いが未解決だよ（未保存の変更あり）');
+        return;
+      }
+      if (choice === 'overwrite') { await performSyncUpload(false); return; }
+      await applyRemoteSyncData(remote);
+      setSyncStatus('☁️ サーバーのデータを読み込んだよっ♡');
+      showToast('☁️ サーバーのデータを読み込んだよっ♡');
+      return;
+    }
+    await applyRemoteSyncData(remote);
     setSyncStatus('☁️ 自動で読み込んだよっ♡');
     showToast('☁️ 最新のデータを読み込んだよっ♡');
-  } catch (_) {}
+  } catch (err) {
+    reportSyncError(err, false);
+  }
 }
 document.addEventListener('DOMContentLoaded', () => setTimeout(autoSyncDownload, 1500));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) autoSyncDownload(); });
@@ -2059,23 +2211,15 @@ function renderMashiroCalendar() {
 
 // 自動保存：データが変わったら少し待ってGitHubへ保存
 let autoSyncUploadTimer = null;
-let autoSyncApplying = false;
 function scheduleAutoSyncUpload() {
   if (autoSyncApplying) return;
+  markSyncDirty();
+  syncConflictDismissedSha = '';
   clearTimeout(autoSyncUploadTimer);
   autoSyncUploadTimer = setTimeout(autoSyncUpload, 3000);
 }
 async function autoSyncUpload() {
-  try {
-    const { proxyUrl, clientToken } = getSyncConfig();
-    if (!proxyUrl || !clientToken) return;
-    const remote = await syncFetch('GET');
-    const payload = await buildFullBackupPayload({ lightImages: true });
-    const result = await syncFetch('PUT', { data: payload, sha: remote.sha || undefined });
-    if (result.sha) localStorage.setItem(SYNC_SHA_KEY, result.sha);
-    localStorage.setItem(SYNC_AT_KEY, payload.syncedAt);
-    setSyncStatus('☁️ 自動で保存したよっ♡ ' + new Date(payload.syncedAt).toLocaleString('ja-JP'));
-  } catch (_) {}
+  return performSyncUpload(false);
 }
 
 // 背景画像（後ろのレイヤー）

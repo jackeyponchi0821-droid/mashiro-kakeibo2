@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2026.12.31-06</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2027.01.01-01</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="switchMonth(this.value)"></select>
@@ -483,7 +483,7 @@
           上のボタンから明細スクショを選ぶと自動で明細行が抽出され、そのまま家計簿データと照合します（PDFテキストの直接貼り付けもできます）。
         </p>
         <div class="form-group">
-          <textarea id="cardReconcileInput" class="textarea" placeholder="例：2026-12-01 | タブレット | 22100&#10;または明細PDFからコピーした文章をそのまま貼り付け" oninput="runCardReconciliation()"></textarea>
+          <textarea id="cardReconcileInput" class="textarea" placeholder="例：2026-12-01 | 買い物 | 1000&#10;または明細PDFからコピーした文章をそのまま貼り付け" oninput="runCardReconciliation()"></textarea>
         </div>
         <div style="display:flex;gap:8px;margin-bottom:10px;">
           <button class="btn btn-primary" onclick="runCardReconciliation()">🔍 家計簿データと自動照合する</button>
@@ -1209,7 +1209,7 @@
       </div>
       <div class="form-group">
         <label class="form-label">予定金額（円）</label>
-        <input type="number" inputmode="numeric" id="newSubAmount" class="input" placeholder="1280">
+        <input type="number" inputmode="numeric" id="newSubAmount" class="input" placeholder="0">
       </div>
     </div>
     <div class="form-row-2">
@@ -1301,14 +1301,14 @@ document.addEventListener('pointerdown', (e) => {
   }
 });
 </script>
-<script src="data.js?v=2026123102"></script>
+<script src="data.js?v=2027010101"></script>
 <script src="memory.js?v=2026123105"></script>
 <script src="dialogue.js?v=202612431"></script>
-<script src="mashiro.js?v=2026123105"></script>
+<script src="mashiro.js?v=2027010101"></script>
 <script src="tickle.js?v=202612431"></script>
-<script src="logic.js?v=2026123103"></script>
+<script src="logic.js?v=2027010101"></script>
 <script src="ui_mashiro.js?v=2026123104"></script>
-<script src="ui.js?v=2026123104"></script>
+<script src="ui.js?v=2027010101"></script>
 <script src="live2d_controller.js?v=2026122906"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 </body>

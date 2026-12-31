@@ -1791,7 +1791,7 @@ function triggerExactMood(mood) {
 function updateMashiroMoodByMetrics(m) {
   if (!m) return;
   const foodSpent = (m.varByCat && m.varByCat['食費、日用品']) || 0;
-  const foodBudget = (m.variableBudgets && m.variableBudgets['食費、日用品']) || 35000;
+  const foodBudget = (m.variableBudgets && m.variableBudgets['食費、日用品']) || 0;
   const foodRatio = foodBudget > 0 ? foodSpent / foodBudget : 0;
 
   if (m.rakutenBalance < 0 || m.varSpentConfirmed > m.varBudgetTotal) {

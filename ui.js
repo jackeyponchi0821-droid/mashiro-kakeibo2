@@ -322,7 +322,7 @@ function openNewMonthModal() {
 function previewNewMonthRakutenInfo() {
   const curMetrics = calcMonthMetrics();
   const carry = curMetrics ? Math.max(0, Math.round(curMetrics.rakutenBalance)) : 0;
-  const target = curMetrics ? curMetrics.rakutenTargetPool : 35000;
+  const target = curMetrics ? curMetrics.rakutenTargetPool : 0;
   const charge = Math.max(0, target - carry);
   document.getElementById('newMonthRakutenPreview').innerHTML = `
     🔄 今の月の楽天ペイ残高 <b>${fmtYen(carry)}</b> を自動繰越！<br>

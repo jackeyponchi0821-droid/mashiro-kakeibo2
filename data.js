@@ -602,10 +602,10 @@ function getDefaultRoutines() {
 
 function getDefaultScheduledSubs() {
   return [
-    { id: 'sub_1', name: 'Google Play / ゲーム課金枠', day: 5, amount: 120, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false, autoRecord: false },
-    { id: 'sub_2', name: 'YouTube Premium', day: 10, amount: 1280, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false, autoRecord: true },
-    { id: 'sub_3', name: 'Kindle Unlimited', day: 21, amount: 980, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false, autoRecord: true },
-    { id: 'sub_4', name: 'Google One (100GB)', day: 30, amount: 180, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false, autoRecord: true }
+    { id: 'sub_1', name: 'Google Play / ゲーム課金枠', day: 5, amount: 0, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false, autoRecord: false },
+    { id: 'sub_2', name: 'YouTube Premium', day: 10, amount: 0, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false, autoRecord: true },
+    { id: 'sub_3', name: 'Kindle Unlimited', day: 21, amount: 0, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false, autoRecord: true },
+    { id: 'sub_4', name: 'Google One (100GB)', day: 30, amount: 0, payment: 'クレジット', category: 'サブスク', subcat: 'サブスク・アプリ', paid: false, autoRecord: true }
   ];
 }
 
@@ -623,30 +623,30 @@ function getInitialData() {
     routines: getDefaultRoutines(),
     months: {
       '2026-12': {
-        income: { salary: 200140, bonus: 110330, other: 0 },
-        savings: { kiyo: 119138, nisa: 0 },
-        rakutenTargetPool: 35000,
+        income: { salary: 0, bonus: 0, other: 0 },
+        savings: { kiyo: 0, nisa: 0 },
+        rakutenTargetPool: 0,
         rakutenCarryover: 0,
-        rakutenCharge: 35000,
+        rakutenCharge: 0,
         scheduledSubs: getDefaultScheduledSubs(),
         fixedCosts: [
-          { id: 'f1', name: '家賃', budget: 55000, actual: null, paid: true },
-          { id: 'f2', name: 'ネット', budget: 5154, actual: null, paid: false },
-          { id: 'f3', name: '水道', budget: 3000, actual: null, paid: false },
-          { id: 'f4', name: 'ガス', budget: 3000, actual: null, paid: false },
-          { id: 'f5', name: '電気', budget: 10000, actual: null, paid: false },
-          { id: 'f6', name: '県民共済', budget: 3000, actual: null, paid: false },
-          { id: 'f7', name: '携帯', budget: 4801, actual: null, paid: false },
-          { id: 'f8', name: 'NISA', budget: 10000, actual: null, paid: false },
-          { id: 'f9', name: '保険', budget: 7480, actual: null, paid: false },
-          { id: 'f10', name: 'その他', budget: 500, actual: null, paid: false }
+          { id: 'f1', name: '家賃', budget: 0, actual: null, paid: false },
+          { id: 'f2', name: 'ネット', budget: 0, actual: null, paid: false },
+          { id: 'f3', name: '水道', budget: 0, actual: null, paid: false },
+          { id: 'f4', name: 'ガス', budget: 0, actual: null, paid: false },
+          { id: 'f5', name: '電気', budget: 0, actual: null, paid: false },
+          { id: 'f6', name: '県民共済', budget: 0, actual: null, paid: false },
+          { id: 'f7', name: '携帯', budget: 0, actual: null, paid: false },
+          { id: 'f8', name: 'NISA', budget: 0, actual: null, paid: false },
+          { id: 'f9', name: '保険', budget: 0, actual: null, paid: false },
+          { id: 'f10', name: 'その他', budget: 0, actual: null, paid: false }
         ],
         variableBudgets: {
-          '食費、日用品': 35000,
-          'サブスク': 3585,
-          '娯楽等': 20000,
-          '雑費': 5000,
-          'ガソリン': 3000
+          '食費、日用品': 0,
+          'サブスク': 0,
+          '娯楽等': 0,
+          '雑費': 0,
+          'ガソリン': 0
         },
         transactions: []
       }
@@ -703,8 +703,8 @@ function migrateAppData(parsed) {
     }));
   }
   Object.values(parsed.months).forEach(m => {
-    if (typeof m.rakutenTargetPool !== 'number') m.rakutenTargetPool = 35000;
-    if (typeof m.rakutenCharge !== 'number') m.rakutenCharge = 35000;
+    if (typeof m.rakutenTargetPool !== 'number') m.rakutenTargetPool = 0;
+    if (typeof m.rakutenCharge !== 'number') m.rakutenCharge = 0;
     if (typeof m.rakutenCarryover !== 'number') {
       m.rakutenCarryover = Math.max(0, m.rakutenTargetPool - m.rakutenCharge);
     }
