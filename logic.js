@@ -1638,6 +1638,19 @@ function ensureMonthExists(monthKey) {
   };
 }
 
+// 起動時用：今月のデータが無ければ、既存の引き継ぎで自動作成して表示月を今月に切り替える。
+// 今月分が既にある場合は表示月を勝手に変えない（過去月を見ている状態を尊重する）。
+// 作成した場合は true を返す。
+function ensureCurrentMonthOnStartup() {
+  if (!appData || !appData.months) return false;
+  const todayMonth = getTodayISO().slice(0, 7);
+  if (appData.months[todayMonth]) return false;
+  ensureMonthExists(todayMonth);
+  appData.currentMonth = todayMonth;
+  saveData();
+  return true;
+}
+
 function buildSheetRows(type) {
   const m = calcMonthMetrics();
   if (type === 'variable') {
@@ -1967,6 +1980,11 @@ async function autoSyncDownload() {
     autoSyncApplying = true;
     await applyFullBackupPayload(remote.data);
     autoSyncApplying = false;
+    // 同期データが前月までの場合でも、月替わり直後の起動で今月分が消えないようにする
+    if (ensureCurrentMonthOnStartup()) {
+      processAutoScheduledSubs();
+      renderAll();
+    }
     if (remote.sha) localStorage.setItem(SYNC_SHA_KEY, remote.sha);
     if (remote.data.syncedAt) localStorage.setItem(SYNC_AT_KEY, remote.data.syncedAt);
     setSyncStatus('☁️ 自動で読み込んだよっ♡');

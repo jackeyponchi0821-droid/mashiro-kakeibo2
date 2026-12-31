@@ -2600,7 +2600,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (typeof loadMashiroShyState === 'function') loadMashiroShyState();
   applyStealthUIState();
+  // 月が変わっていたら今月分を自動作成して表示月を今月に切り替える
+  const createdCurrentMonth = typeof ensureCurrentMonthOnStartup === 'function' && ensureCurrentMonthOnStartup();
   const autoRecorded = processAutoScheduledSubs();
+  if (createdCurrentMonth) {
+    const [cy, cm] = appData.currentMonth.split('-');
+    showToast(`📅 ${cy}年${Number(cm)}月の家計簿を作ったよっ♡`);
+  }
 
   checkInitialLock();
   initManualForm();
