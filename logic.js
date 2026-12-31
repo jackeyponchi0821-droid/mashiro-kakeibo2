@@ -1753,7 +1753,7 @@ async function buildFullBackupPayload(options = {}) {
     ? MashiroMemoryDB.exportMemoryBundle()
     : null;
   const learnedDict = loadLearnedSubcatDict();
-  return {
+  const payload = {
     ...appData,
     aiSettings,
     mashiroMemory,
@@ -1776,6 +1776,11 @@ async function buildFullBackupPayload(options = {}) {
     })(),
     syncedAt: new Date().toISOString()
   };
+  // 背景選択（サーバー背景の名前）も同期する。選択が未確定の端末では
+  // フィールド自体を入れない（他端末の選択を消さないため）。
+  const backgroundSelection = getSyncedBackgroundSelection();
+  if (backgroundSelection) payload.backgroundSelection = backgroundSelection;
+  return payload;
 }
 
 async function exportFullBackup() {
@@ -1799,15 +1804,19 @@ async function applyFullBackupPayload(parsed) {
   const rawMashiroMemory = (parsed.mashiroMemory && typeof parsed.mashiroMemory === 'object') ? parsed.mashiroMemory : null;
   const rawLearnedDict = (parsed.learnedSubcatDict && typeof parsed.learnedSubcatDict === 'object') ? parsed.learnedSubcatDict : null;
   const rawRemoteRegistry = (parsed.remoteImageRegistry && typeof parsed.remoteImageRegistry === 'object') ? parsed.remoteImageRegistry : null;
+  const rawBackgroundSelection = (parsed.backgroundSelection && typeof parsed.backgroundSelection === 'object') ? parsed.backgroundSelection : null;
   delete parsed.costumeImages;
   delete parsed.aiSettings;
   delete parsed.mashiroMemory;
   delete parsed.learnedSubcatDict;
   delete parsed.remoteImageRegistry;
+  delete parsed.backgroundSelection;
   delete parsed.syncedAt;
   appData = migrateAppData(parsed);
   if (rawLearnedDict) saveLearnedSubcatDict(rawLearnedDict);
   if (rawRemoteRegistry && typeof mergeRemoteImageRegistry === 'function') mergeRemoteImageRegistry(rawRemoteRegistry);
+  // 背景選択が同期されてきたらこの端末にも反映する（無い旧データでは今の選択を保持）
+  if (rawBackgroundSelection) applySyncedBackgroundSelection(rawBackgroundSelection);
   if (rawAiSettings) {
     try {
       if (rawAiSettings.proxyUrl) localStorage.setItem('mashiro_ai_proxy_url', String(rawAiSettings.proxyUrl).trim().replace(/\/$/, ''));
@@ -2234,29 +2243,95 @@ async function autoSyncUpload() {
 }
 
 // 背景画像（後ろのレイヤー）
+// 背景選択の同期：サーバー背景の名前だけを同期データに含める。
+// - mashiro_background_selection_sync: 同期する選択 {mode:'remote'|'none', remoteName}
+//   サーバー背景を選ぶ／背景を消す操作と、同期データの適用でのみ更新する。
+// - mashiro_background_local_override: この端末でファイルから端末内背景を設定した印。
+//   端末内背景の画像自体は同期せず、同期する選択も書き換えないので、
+//   端末内背景を使っている端末が他端末のサーバー背景を消すことはない。
+//   同期でサーバー背景が来ても、この端末の表示は端末内背景を優先する。
+function normalizeBackgroundSelection(sel) {
+  if (!sel || typeof sel !== 'object') return null;
+  if (sel.mode === 'none') return { mode: 'none', remoteName: '' };
+  if (sel.mode === 'remote' && typeof sel.remoteName === 'string' &&
+      /^[\w-]{1,64}$/.test(sel.remoteName)) {
+    return { mode: 'remote', remoteName: sel.remoteName };
+  }
+  return null;
+}
+function getSyncedBackgroundSelection() {
+  try {
+    const stored = normalizeBackgroundSelection(
+      JSON.parse(localStorage.getItem('mashiro_background_selection_sync') || 'null'));
+    if (stored) return stored;
+  } catch (e) {}
+  // 移行：同期する選択がまだ無い場合は、今の端末のサーバー背景選択を正とする。
+  // 選択が無い端末では null を返し、同期ペイロードに含めない（他端末を消さない）。
+  const remoteName = localStorage.getItem('mashiro_background_remote_name') || '';
+  return normalizeBackgroundSelection({ mode: 'remote', remoteName });
+}
+function storeSyncedBackgroundSelection(sel) {
+  const normalized = normalizeBackgroundSelection(sel);
+  if (!normalized) return null;
+  try {
+    localStorage.setItem('mashiro_background_selection_sync', JSON.stringify(normalized));
+  } catch (e) {}
+  return normalized;
+}
+// 同期データから来た背景選択をこの端末へ反映する（自動保存は予約しない）
+function applySyncedBackgroundSelection(sel) {
+  const normalized = storeSyncedBackgroundSelection(sel);
+  if (!normalized) return false;
+  if (normalized.mode === 'remote') {
+    localStorage.setItem('mashiro_background_remote_name', normalized.remoteName);
+  } else {
+    localStorage.removeItem('mashiro_background_remote_name');
+  }
+  // 端末内背景（ローカル画像と優先印）は消さない
+  applyMashiroBackground();
+  refreshRemoteBackgroundSelect();
+  // 新しい背景を先読みキャッシュする
+  if (typeof scheduleProtectedImagePreload === 'function') scheduleProtectedImagePreload();
+  return true;
+}
 function applyMashiroBackground() {
   const layer = document.getElementById('mashiroBgLayer');
   if (!layer) return;
   const localImg = localStorage.getItem('mashiro_background_image') || '';
   const remoteName = localStorage.getItem('mashiro_background_remote_name') || '';
+  const localOverride = localStorage.getItem('mashiro_background_local_override') === '1';
+  // この端末で設定した端末内背景を優先する
+  if (localOverride && localImg) {
+    layer.style.backgroundImage = `url(${localImg})`;
+    return;
+  }
   // まず端末内背景を表示し、合言葉でサーバー背景が取れたら差し替える
   layer.style.backgroundImage = localImg ? `url(${localImg})` : '';
   if (remoteName && typeof fetchProtectedImageBlobUrl === 'function' &&
       typeof getProtectedImagePathForBackground === 'function') {
     const path = getProtectedImagePathForBackground(remoteName);
     fetchProtectedImageBlobUrl(path).then((url) => {
-      if ((localStorage.getItem('mashiro_background_remote_name') || '') === remoteName) {
+      if ((localStorage.getItem('mashiro_background_remote_name') || '') === remoteName &&
+          localStorage.getItem('mashiro_background_local_override') !== '1') {
         layer.style.backgroundImage = `url(${url})`;
       }
     }).catch(() => {});
   }
 }
 function setMashiroRemoteBackground(name) {
-  if (name) localStorage.setItem('mashiro_background_remote_name', String(name));
-  else localStorage.removeItem('mashiro_background_remote_name');
+  if (name) {
+    localStorage.setItem('mashiro_background_remote_name', String(name));
+    storeSyncedBackgroundSelection({ mode: 'remote', remoteName: String(name) });
+  } else {
+    localStorage.removeItem('mashiro_background_remote_name');
+    storeSyncedBackgroundSelection({ mode: 'none', remoteName: '' });
+  }
+  localStorage.removeItem('mashiro_background_local_override');
   applyMashiroBackground();
   // 新しい背景をキャッシュし、古い背景分を掃除する
   if (typeof scheduleProtectedImagePreload === 'function') scheduleProtectedImagePreload();
+  // 選択の変更を他端末へ同期する（未保存印・競合判定の既存の仕組みに乗せる）
+  if (typeof scheduleAutoSyncUpload === 'function') scheduleAutoSyncUpload();
 }
 function setMashiroBackground(input) {
   const file = input.files && input.files[0];
@@ -2272,7 +2347,11 @@ function setMashiroBackground(input) {
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       localStorage.setItem('mashiro_background_image', canvas.toDataURL('image/webp', 0.82));
       localStorage.removeItem('mashiro_background_remote_name');
+      // 端末内背景はこの端末だけの表示にする。同期する選択は書き換えないので、
+      // 他端末のサーバー背景表示を消さない（自動保存も予約しない）。
+      localStorage.setItem('mashiro_background_local_override', '1');
       applyMashiroBackground();
+      refreshRemoteBackgroundSelect();
       showToast('🖼️ 背景画像を設定したよっ♡');
     };
     img.src = reader.result;
@@ -2283,14 +2362,23 @@ function setMashiroBackground(input) {
 function clearMashiroBackground() {
   localStorage.removeItem('mashiro_background_image');
   localStorage.removeItem('mashiro_background_remote_name');
+  localStorage.removeItem('mashiro_background_local_override');
+  // 「背景なし」も選択として同期する（他端末のサーバー背景表示も消える。
+  // 他端末の端末内背景の画像自体は消さない）
+  storeSyncedBackgroundSelection({ mode: 'none', remoteName: '' });
   applyMashiroBackground();
+  refreshRemoteBackgroundSelect();
+  if (typeof scheduleProtectedImagePreload === 'function') scheduleProtectedImagePreload();
+  if (typeof scheduleAutoSyncUpload === 'function') scheduleAutoSyncUpload();
   showToast('背景画像を消したよっ♡');
 }
 function refreshRemoteBackgroundSelect() {
   const sel = document.getElementById('remoteBackgroundSelect');
   if (!sel || typeof loadRemoteImageRegistry !== 'function') return;
   const reg = loadRemoteImageRegistry();
-  const current = localStorage.getItem('mashiro_background_remote_name') || '';
+  // 端末内背景を優先表示中は、サーバー背景を選んでいない表示にする
+  const current = (localStorage.getItem('mashiro_background_local_override') === '1')
+    ? '' : (localStorage.getItem('mashiro_background_remote_name') || '');
   sel.innerHTML = '<option value="">サーバー背景を選ぶ</option>' +
     Object.keys(reg.backgrounds).sort().map(name =>
       `<option value="${name.replace(/"/g, '&quot;')}"${name === current ? ' selected' : ''}>${name}</option>`).join('');
