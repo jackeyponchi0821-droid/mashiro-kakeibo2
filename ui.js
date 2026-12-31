@@ -2597,6 +2597,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (activeCos) {
     await MashiroImageDB.getOne(activeCos.id);
   }
+  // 保護画像の端末内キャッシュを先に載せる（通信なし・短時間で打ち切るので
+  // 起動表示を遅くしない）。残りの先読みは表示後に裏側で行う。
+  if (typeof hydrateProtectedImageCache === 'function') {
+    await Promise.race([
+      hydrateProtectedImageCache().catch(() => 0),
+      new Promise((resolve) => setTimeout(resolve, 1000))
+    ]);
+  }
 
   if (typeof loadMashiroShyState === 'function') loadMashiroShyState();
   applyStealthUIState();
@@ -2617,6 +2625,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initManualForm();
   renderAll();
   switchTab(appData && appData.stealthMode ? 'home' : 'chat');
+  if (typeof scheduleProtectedImagePreload === 'function') scheduleProtectedImagePreload();
 
   const m = calcMonthMetrics();
   if (autoRecorded.length > 0 && typeof setMashiroMoodAndSpeech === 'function') {

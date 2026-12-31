@@ -701,6 +701,8 @@ function selectCostume(costumeId) {
     applyAppTheme(target.theme);
   }
   saveData();
+  // 新しい衣装の全表情を先読みし、古い衣装分のキャッシュは掃除する
+  if (typeof preloadCurrentProtectedImages === 'function') preloadCurrentProtectedImages();
   closeModal('dressupModal');
   if (typeof renderExportTab === 'function') renderExportTab();
   updateAppIcons();

@@ -1985,6 +1985,8 @@ async function applyRemoteSyncData(remote) {
     clearSyncDirty();
   }
   syncConflictDismissedSha = '';
+  // 衣装・背景・登録簿がサーバー側で変わっている場合に備え、先読みし直す
+  if (typeof scheduleProtectedImagePreload === 'function') scheduleProtectedImagePreload();
   return changedOnApply;
 }
 
@@ -2253,6 +2255,8 @@ function setMashiroRemoteBackground(name) {
   if (name) localStorage.setItem('mashiro_background_remote_name', String(name));
   else localStorage.removeItem('mashiro_background_remote_name');
   applyMashiroBackground();
+  // 新しい背景をキャッシュし、古い背景分を掃除する
+  if (typeof scheduleProtectedImagePreload === 'function') scheduleProtectedImagePreload();
 }
 function setMashiroBackground(input) {
   const file = input.files && input.files[0];

@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'mashiro_kakeibo_dx_v1';
 const IMAGE_DB_NAME = 'mashiro_kakeibo_img_db_v1';
 const IMAGE_STORE_NAME = 'costume_images';
+const PROTECTED_IMAGE_STORE_NAME = 'protected_images';
 
 const THEME_META = {
   pink:     { label: '🌸 スイートピンク', dot: '#f2448b', metaColor: '#ff7eb3', bg: '#fff0f6', dress: '#ff85b3' },
@@ -252,8 +253,13 @@ async function uploadProtectedImage(path, svgText) {
     body: svgText
   });
   if (!res.ok) throw new Error('サーバーに置けなかったよ（' + res.status + '）');
-  delete protectedImageCache[path];
-  delete protectedImageReady[path];
+  // 差し替えた画像が古いキャッシュで表示され続けないよう、端末内保存も消す
+  if (typeof invalidateProtectedImageCache === 'function') {
+    await invalidateProtectedImageCache(path);
+  } else {
+    delete protectedImageCache[path];
+    delete protectedImageReady[path];
+  }
   return res.json().catch(() => ({ ok: true, path }));
 }
 const protectedImageCache = {}; // path -> Promise<blobUrl>
@@ -275,21 +281,158 @@ function getProtectedImagePathForBackground(name) {
   if (String(name).includes('/')) return String(name);
   return `images/backgrounds/${name}.svg`;
 }
+// 保護画像の端末内キャッシュ（IndexedDB）。合言葉で取得したBlobをそのまま
+// 保存し、再起動後もサーバーへ取りに行かず即表示できるようにする。
+// 画質は落とさない（取得したBlobを無加工で保存）。保存先は端末内のみで、
+// 合言葉なしで開ける場所には置かない。
+const PROTECTED_IMAGE_MOODS = ['normal', 'happy', 'shy', 'love', 'proud', 'panic', 'worried', 'cry'];
+async function protectedImageStoreRequest(mode, run) {
+  try {
+    if (typeof MashiroImageDB === 'undefined' || !MashiroImageDB.open) return null;
+    const db = await MashiroImageDB.open();
+    if (!db || !db.objectStoreNames.contains(PROTECTED_IMAGE_STORE_NAME)) return null;
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(PROTECTED_IMAGE_STORE_NAME, mode);
+        const req = run(tx.objectStore(PROTECTED_IMAGE_STORE_NAME));
+        if (req) {
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } else {
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(null);
+        }
+      } catch (e) { resolve(null); }
+    });
+  } catch (e) { return null; }
+}
+function protectedImageStoreGet(path) {
+  return protectedImageStoreRequest('readonly', (store) => store.get(path));
+}
+function protectedImageStorePut(path, blob) {
+  return protectedImageStoreRequest('readwrite', (store) => store.put(blob, path));
+}
+function protectedImageStoreDelete(path) {
+  return protectedImageStoreRequest('readwrite', (store) => store.delete(path));
+}
+function protectedImageStoreKeys() {
+  return protectedImageStoreRequest('readonly', (store) => store.getAllKeys())
+    .then((keys) => (Array.isArray(keys) ? keys : []));
+}
+async function invalidateProtectedImageCache(path) {
+  if (!path) return;
+  delete protectedImageCache[path];
+  if (protectedImageReady[path]) {
+    try { URL.revokeObjectURL(protectedImageReady[path]); } catch (e) {}
+    delete protectedImageReady[path];
+  }
+  await protectedImageStoreDelete(path);
+}
+// 今表示に必要な保護画像（今着ている衣装の全表情＋現在の背景）だけを対象にする
+function getCurrentProtectedImagePaths() {
+  const paths = [];
+  try {
+    const activeCos = (typeof getActiveCostume === 'function') ? getActiveCostume() : null;
+    if (activeCos) {
+      PROTECTED_IMAGE_MOODS.forEach((mood) => {
+        const path = getProtectedImagePathForCostume(activeCos.id, mood);
+        if (path) paths.push(path);
+      });
+    }
+    const remoteName = localStorage.getItem('mashiro_background_remote_name') || '';
+    if (remoteName) {
+      const bgPath = getProtectedImagePathForBackground(remoteName);
+      if (bgPath) paths.push(bgPath);
+    }
+  } catch (e) {}
+  return [...new Set(paths)];
+}
+// 端末内キャッシュにある分だけをメモリへ載せる（通信しないので速い）
+async function hydrateProtectedImageCache(paths) {
+  const targets = (paths || getCurrentProtectedImagePaths())
+    .filter((path) => path && !protectedImageReady[path]);
+  let hydrated = 0;
+  await Promise.all(targets.map(async (path) => {
+    const blob = await protectedImageStoreGet(path);
+    if (blob && typeof Blob !== 'undefined' && blob instanceof Blob && !protectedImageReady[path]) {
+      protectedImageReady[path] = URL.createObjectURL(blob);
+      hydrated++;
+    }
+  }));
+  return hydrated;
+}
+// 対象外（古い衣装・古い背景）のキャッシュを溜め込まないよう掃除する
+async function pruneProtectedImageCache(keepPaths) {
+  const keep = new Set(keepPaths || []);
+  const keys = await protectedImageStoreKeys();
+  await Promise.all(keys.filter((key) => !keep.has(key))
+    .map((key) => invalidateProtectedImageCache(key)));
+}
+let protectedImagePreloadRunning = false;
+let protectedImagePreloadPending = false;
+// 起動後・衣装変更後に裏側で先読みする。表示はブロックせず、失敗は黙って諦める。
+async function preloadCurrentProtectedImages() {
+  if (protectedImagePreloadRunning) { protectedImagePreloadPending = true; return; }
+  protectedImagePreloadRunning = true;
+  try {
+    const paths = getCurrentProtectedImagePaths();
+    const hydrated = await hydrateProtectedImageCache(paths);
+    await pruneProtectedImageCache(paths);
+    let fetched = 0;
+    for (const path of paths) {
+      if (protectedImageReady[path]) continue;
+      try { await fetchProtectedImageBlobUrl(path); fetched++; } catch (e) {}
+    }
+    if (hydrated > 0 || fetched > 0) {
+      if (typeof applyMashiroBackground === 'function') applyMashiroBackground();
+      if (typeof currentMood !== 'undefined' &&
+          typeof setMashiroMoodAndSpeech === 'function') {
+        setMashiroMoodAndSpeech(currentMood, '', { skipChat: true });
+      }
+    }
+  } catch (e) {
+    // 先読み失敗は通常表示に影響させない（次回再試行）
+  } finally {
+    protectedImagePreloadRunning = false;
+    if (protectedImagePreloadPending) {
+      protectedImagePreloadPending = false;
+      preloadCurrentProtectedImages();
+    }
+  }
+}
+function scheduleProtectedImagePreload() {
+  const run = () => { preloadCurrentProtectedImages(); };
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(run, { timeout: 2000 });
+  } else {
+    setTimeout(run, 300);
+  }
+}
 function fetchProtectedImageBlobUrl(path) {
   if (!path) return Promise.reject(new Error('no path'));
+  if (protectedImageReady[path]) return Promise.resolve(protectedImageReady[path]);
   if (protectedImageCache[path]) return protectedImageCache[path];
-  const token = localStorage.getItem('mashiro_sync_token') || '';
-  if (!token) return Promise.reject(new Error('no token'));
-  const base = getSyncWorkerBase();
-  protectedImageCache[path] = fetch(`${base}/image?path=${encodeURIComponent(path)}`, {
-    headers: { 'X-Sync-Token': token }
-  }).then(async (res) => {
+  protectedImageCache[path] = (async () => {
+    // まず端末内キャッシュ（再起動後も残る）。あればサーバーへ取りに行かない。
+    const cached = await protectedImageStoreGet(path);
+    if (cached && typeof Blob !== 'undefined' && cached instanceof Blob) {
+      const cachedUrl = URL.createObjectURL(cached);
+      protectedImageReady[path] = cachedUrl;
+      return cachedUrl;
+    }
+    const token = localStorage.getItem('mashiro_sync_token') || '';
+    if (!token) throw new Error('no token');
+    const base = getSyncWorkerBase();
+    const res = await fetch(`${base}/image?path=${encodeURIComponent(path)}`, {
+      headers: { 'X-Sync-Token': token }
+    });
     if (!res.ok) throw new Error('image fetch ' + res.status);
     const blob = await res.blob();
+    await protectedImageStorePut(path, blob);
     const url = URL.createObjectURL(blob);
     protectedImageReady[path] = url;
     return url;
-  }).catch((err) => {
+  })().catch((err) => {
     delete protectedImageCache[path];
     throw err;
   });
@@ -329,15 +472,19 @@ const MashiroImageDB = {
         resolve(null);
         return;
       }
-      const req = indexedDB.open(IMAGE_DB_NAME, 1);
+      const req = indexedDB.open(IMAGE_DB_NAME, 2);
       req.onupgradeneeded = (e) => {
         const db = e.target.result;
         if (!db.objectStoreNames.contains(IMAGE_STORE_NAME)) {
           db.createObjectStore(IMAGE_STORE_NAME);
         }
+        if (!db.objectStoreNames.contains(PROTECTED_IMAGE_STORE_NAME)) {
+          db.createObjectStore(PROTECTED_IMAGE_STORE_NAME);
+        }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onerror = () => { this._dbPromise = null; resolve(null); };
+      req.onblocked = () => { this._dbPromise = null; resolve(null); };
     });
     return this._dbPromise;
   },
