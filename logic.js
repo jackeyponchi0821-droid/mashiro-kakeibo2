@@ -206,8 +206,10 @@ function getMacroForSubcat(subcat, fallbackMain = '雑費') {
     if (g.subs.includes(s)) return g.macro;
   }
   if (s.includes('自販機')) return '自販機';
+  // レシートAIが作る自由な細分類（浴室用洗剤・たわし・ペーパータオル等）も日用品として扱う。
+  // 食費判定より先に見ること（例：「掃除消耗品」を食費に落とさない）。
+  if (/日用|衛生|キッチン|洗濯|掃除|洗剤|たわし|スポンジ|ペーパータオル|ティッシュ|トイレット|浴室|風呂|ふろ|トイレ|洗面|消臭|脱臭|除菌|芳香|ゴミ|消耗品|用具|ブラシ|シャンプー|ボディソープ|歯磨|歯ブラシ|ラップ|柔軟剤|漂白|ウェット|綿棒|マスク|カイロ|物干し|ワイパー|ウタマロ|ブルーレット|コインランドリー|乾燥機|散髪|床屋|美容院/.test(s)) return '日用品';
   if (s.includes('食') || s.includes('肉') || s.includes('魚') || s.includes('野菜') || s.includes('弁当') || s.includes('菓子') || s.includes('飲料')) return '食費';
-  if (s.includes('日用') || s.includes('衛生') || s.includes('キッチン') || s.includes('洗濯')) return '日用品';
   if (s.includes('漫画') || s.includes('書籍') || s.includes('ゲーム') || s.includes('ガジェット') || s.includes('娯楽') || s.includes('推し')) return '娯楽';
   if (fallbackMain === '娯楽等') return '娯楽';
   if (fallbackMain === '食費、日用品') return '食費';
@@ -240,8 +242,9 @@ function guessSubcategory(itemName, storeName = '', mainCategory = '') {
   if (/ラノベ|ライトノベル|漫画|マンガ|コミック|ジャンプ|マガジン|サンデー|書籍|文庫|小説|kindle|kobo/.test(text)) return '漫画・書籍';
   if (mainCategory === 'サブスク' || /youtube|netflix|spotify|prime|サブスク|icloud|google one|google g1ai|unlimited/.test(text)) return 'サブスク・アプリ';
   if (/自販機/.test(text)) return '自販機';
-  if (/ティッシュ|トイレット|洗剤|シャンプー|ボディソープ|歯磨き|歯ブラシ|ラップ|ゴミ袋|スポンジ|柔軟剤|漂白剤|ウェット|綿棒|マスク|カイロ/.test(text)) {
-    if (/シャンプー|歯|ボディ|マスク|カイロ|綿棒/.test(text)) return '衛生・ケア用品';
+  if (/たわし|浴室|風呂|ふろ洗い|トイレ|掃除|脱臭|ゴミ箱|ブラシ/.test(text)) return '掃除用品';
+  if (/ティッシュ|トイレット|ペーパータオル|洗剤|シャンプー|ボディソープ|歯磨き|歯ブラシ|ラップ|ゴミ袋|スポンジ|柔軟剤|漂白剤|ウェット|綿棒|マスク|カイロ|洗面/.test(text)) {
+    if (/シャンプー|歯|ボディ|マスク|カイロ|綿棒|洗面/.test(text)) return '衛生・ケア用品';
     if (/洗剤|スポンジ|ラップ|柔軟剤|漂白剤/.test(text)) return 'キッチン・洗濯用品';
     return '日用消耗品';
   }
@@ -727,7 +730,13 @@ function parseSingleReceiptSection(lines) {
       const price = evaluatePriceExpression(parts[1] || '0');
       const rawCat = MAIN_CATEGORIES.includes(parts[2]) ? parts[2] : '食費、日用品';
       const cat = guessMainCategoryWithDict(name, store, rawCat);
-      const subcat = parts[3] || guessSubcategory(name, store, cat);
+      let subcat = parts[3] || guessSubcategory(name, store, cat);
+      // 商品名から明らかに日用品・掃除用品なら、AIの細分類が食費側でも日用品へ寄せる
+      // （店名だけで判定するとダイソーの食品まで寄ってしまうため、商品名のみで見る）
+      if (/たわし|洗剤|ペーパータオル|ティッシュ|トイレット|浴室|ふろ洗い|トイレ|掃除|脱臭|消臭|ゴミ箱|スポンジ|シャンプー|ボディソープ|歯磨|歯ブラシ|洗面|柔軟剤|漂白|ラップ|ゴミ袋/.test(name)
+        && getMacroForSubcat(subcat, cat) !== '日用品') {
+        subcat = guessSubcategory(name, '', cat);
+      }
       if (price !== 0) {
         items.push({ name, price, category: cat, subcat });
       }
@@ -1049,6 +1058,7 @@ function getAiPromptTemplate(type) {
 ※画像が複数枚ある場合や、1枚の画像に複数の注文・レシートが含まれる場合は、1件ごとに「【レシート記録】」から始まるブロックをすべて順番に出力してください。
 ※日付が読み取れない場合は「${getTodayISO()}」にしてください。
 ※ジャンルは必ず「食費、日用品」「サブスク」「娯楽等」「雑費」「ガソリン」のいずれか1つにしてください。
+※細分類は次のいずれかにしてください：食材（肉・魚・野菜）／卵・乳製品・大豆製品／お米・パン・麺類／調味料・スパイス・乾物／惣菜・弁当・外食／お菓子・デザート／飲料（スーパー・コンビニ）／日用消耗品／衛生・ケア用品／キッチン・洗濯用品／掃除用品／自販機／漫画・書籍／ゲーム・課金／ガジェット・趣味／娯楽・お出かけ／サブスク・アプリ／ガソリン・車関連／雑費・その他／消費税・調整。たわし・洗剤・ペーパータオル等の日用品・掃除用品は食費の細分類に入れないでください。
 ※レシートに「ポイント利用（楽天ポイント等）」がある場合は「ポイント: 金額」を記載し、無い場合は0にしてください（ポイント利用分は商品合計からは引かず、レシートのお買上総合計と一致させてください）。
 
 【レシート記録】
