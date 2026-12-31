@@ -1000,14 +1000,15 @@ function buildStealthPwaIconDataUrl() {
 async function updateAppIcons() {
   const apple = document.getElementById('apple-touch-icon');
   const fav = document.getElementById('favicon-icon');
-  const manifestLink = document.getElementById('pwa-manifest');
   const isStealth = Boolean(appData && appData.stealthMode);
 
-  if (isStealth) {
-    const stealthIconUrl = buildStealthPwaIconDataUrl();
-    if (apple) apple.href = stealthIconUrl;
-    if (fav) fav.href = stealthIconUrl;
+  // ホーム画面アイコン（apple-touch-icon）は常時中立のグラフアイコンに固定。
+  // ブラウザタブのfaviconだけ通常／ステルスで切り替える。
+  const neutralIconUrl = buildStealthPwaIconDataUrl();
+  if (apple) apple.href = neutralIconUrl;
 
+  if (isStealth) {
+    if (fav) fav.href = neutralIconUrl;
     return;
   }
 
@@ -1028,11 +1029,9 @@ async function updateAppIcons() {
       lastSquareIconSourceKey = cacheKey;
       cachedSquareIconDataUrl = finalIconUrl;
     }
-    if (apple) apple.href = finalIconUrl;
     if (fav) fav.href = finalIconUrl;
   } else {
     const fallbackSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ff69a5'/%3E%3Ctext x='256' y='336' font-size='280' text-anchor='middle'%3E🎀%3C/text%3E%3C/svg%3E";
-    if (apple) apple.href = fallbackSvg;
     if (fav) fav.href = fallbackSvg;
   }
 

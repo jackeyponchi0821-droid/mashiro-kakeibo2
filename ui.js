@@ -172,7 +172,7 @@ function applyStealthUIState() {
   } else {
     document.title = 'マシロの愛妻家計簿 DX ♡';
     if (docTitle) docTitle.textContent = 'マシロの愛妻家計簿 DX ♡';
-    if (appleTitleMeta) appleTitleMeta.setAttribute('content', 'マシロ家計簿♡');
+    if (appleTitleMeta) appleTitleMeta.setAttribute('content', 'スマート家計簿');
     if (hIcon) hIcon.textContent = '🎀';
     if (hText) hText.textContent = 'マシロ家計簿 DX';
     if (toggleBtn) { toggleBtn.textContent = '👔 標準'; toggleBtn.title = '普通の家計簿表示に切り替え'; }
