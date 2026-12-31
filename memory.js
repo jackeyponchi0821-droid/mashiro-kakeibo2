@@ -447,33 +447,54 @@ function searchRelevantEpisodes(queryText = '', limit = 8) {
   tokens = [...expanded];
 
   const nonDigest = mashiroEpisodesCache.filter(ep => ep.category !== '会話ダイジェスト');
-  const pinnedList = nonDigest.filter(ep => ep.pinned);
   const now = Date.now();
   const scored = [];
   nonDigest.forEach(ep => {
-    if (ep.pinned) return;
     const target = String(ep.text || '').normalize('NFKC').toLowerCase();
-    let score = 0;
-    tokens.forEach(tok => { if (target.includes(tok)) score += 6 + Math.min(6, tok.length); });
-    score += memoryTextSimilarity(q, ep.text) * 30;
-    if (/(予定|明日|来週|今度|予約)/.test(q) && ep.category === '記念日・イベント') score += 8;
-    if (/(好き|嫌い|苦手|欲しい)/.test(q) && ep.category === '好み・習慣') score += 8;
-    if (score <= 0 && !asksRecall) return;
+    let tokenScore = 0;
+    tokens.forEach(tok => { if (target.includes(tok)) tokenScore += 6 + Math.min(6, tok.length); });
+    const similarity = memoryTextSimilarity(q, ep.text);
+    let score = tokenScore + similarity * 30;
+    let categoryBonus = 0;
+    if (/(予定|明日|来週|今度|予約)/.test(q) && ep.category === '記念日・イベント') categoryBonus += 8;
+    if (/(好き|嫌い|苦手|欲しい)/.test(q) && ep.category === '好み・習慣') categoryBonus += 8;
+    score += categoryBonus;
+    const relevant = tokenScore > 0 || similarity >= 0.18 || categoryBonus > 0;
+    // ピン留めは関連がなくても候補に残すが、枠を全部占めないよう後で上限をかける
+    if (!relevant && !asksRecall && !ep.pinned) return;
     score += (Number(ep.importance) || 3) * 2;
     const ageDays = (now - (Number(ep.updatedAt || ep.createdAt) || now)) / 86400000;
     score += Math.max(0, 6 - ageDays * 0.3);
+    if (ep.pinned) {
+      score += relevant ? 10 : 0;
+      // 返事の仕方に関するルールは常時枠で優先する（操作手順など他アプリ向けは後回し）
+      if (/(返事|喋|話し方|同意|失敗|謝)/.test(ep.text)) score += 12;
+    }
     if (ep.lastRecalledAt && now - ep.lastRecalledAt < 3600000) score -= 5;
-    scored.push({ ep, score });
+    scored.push({ ep, score, relevant });
   });
   scored.sort((a, b) => b.score - a.score);
-  const room = Math.max(0, limit - pinnedList.length - 1);
-  const top = scored.slice(0, room).map(x => x.ep);
+  // 枠配分: ダイジェスト1件を除き、関連記憶を優先し、ピン留めは最大3件まで
+  const room = Math.max(0, limit - 1);
+  const pinnedCap = Math.min(3, room);
+  const picked = [];
+  const pickedSet = new Set();
+  const take = (x) => { if (x && !pickedSet.has(x.ep)) { pickedSet.add(x.ep); picked.push(x.ep); } };
+  scored.filter(x => !x.ep.pinned && x.relevant).slice(0, Math.max(0, room - pinnedCap)).forEach(take);
+  scored.filter(x => x.ep.pinned).slice(0, pinnedCap).forEach(take);
+  scored.forEach(x => {
+    if (picked.length >= room) return;
+    if (x.ep.pinned && picked.filter(ep => ep.pinned).length >= pinnedCap) return;
+    if (!x.ep.pinned && !x.relevant && !asksRecall) return;
+    take(x);
+  });
+  const top = picked.slice(0, room);
   top.forEach(ep => { ep.recalledCount = (Number(ep.recalledCount) || 0) + 1; ep.lastRecalledAt = now; });
   const latestDigest = mashiroEpisodesCache
     .filter(ep => ep.category === '会話ダイジェスト')
     .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
     .slice(0, 1);
-  return [...pinnedList, ...top, ...latestDigest];
+  return [...top, ...latestDigest];
 }
 
 // 会話の中で「そういえば前に〜」と自然に掘り起こすための記憶を1件ランダム抽出
@@ -890,29 +911,25 @@ function buildMashiroPersonaAndMemoryPrompt(currentUserMessage = '') {
     p.anniversary ? `・二人の記念日・大切な日：${p.anniversary}` : ''
   ].filter(Boolean).join('\n');
 
-  const pamperDesc = p.pamperLevel >= 80
-    ? `甘やかし度 ${p.pamperLevel}%（とことん甘やかして全肯定・デレデレ度高め）`
-    : p.pamperLevel >= 45
-      ? `甘やかし度 ${p.pamperLevel}%（優しく寄り添い、しっかり褒めて甘やかすバランス）`
-      : `甘やかし度 ${p.pamperLevel}%（甘やかしすぎず、シャキッと背中を押すしっかり者バランス）`;
+  const pamperDesc = `甘やかし度 ${p.pamperLevel}%`;
 
   const coreMemoryBlock = p.coreRules
-    ? `\n【常に守るコア記憶・特別ルール】\n${p.coreRules.trim()}`
+    ? `\n【コア記憶】\n${p.coreRules.trim()}`
     : '';
 
   const normalEps = relevantEpisodes.filter(ep => ep.category !== '会話ダイジェスト');
   const digestEps = relevantEpisodes.filter(ep => ep.category === '会話ダイジェスト');
 
   const episodeBlock = normalEps.length > 0
-    ? `\n【覚えている過去の出来事・好み・ルール（今の話と関係があるときだけ自然に使う）】\n${normalEps.map(ep => `・[${ep.category}] ${ep.text}`).join('\n')}`
+    ? `\n【覚えていること（今の話に関係するときだけ使う）】\n${normalEps.map(ep => `・[${ep.category}] ${ep.text}`).join('\n')}`
     : '';
 
   const digestBlock = digestEps.length > 0
-    ? `\n【直前の会話ダイジェスト（無理に話題に出さない）】\n${digestEps.map(ep => `・${ep.text}`).join('\n')}`
+    ? `\n【直前の会話ダイジェスト】\n${digestEps.map(ep => `・${ep.text}`).join('\n')}`
     : '';
 
   const autoLearnInstruction = p.autoLearnEnabled !== false
-    ? `\n【自動記憶学習ルール】\n・会話の中で相手の好み、予定、出来事、約束など「今後も覚えておくべき新しい事実」が1つでも出てきたら、返答文の末尾に [[MEM:カテゴリ|${p.name || 'マシロ'}自身の言葉で書いた可愛い記憶メモ|重要度1〜5]] を最大2つまで付けて出力してよい（例：[[MEM:好み・習慣|${userCall}はブラックコーヒーが好きなんだって♪]]）。機械的な単語メモではなく、必ず「${firstPerson}」「${userCall}」を使った優しい日記風の1文にすること。新しい情報がなければ付けなくてよい。`
+    ? `\n【自動記憶】新しい好み・予定・約束が出たら、返答末尾に [[MEM:カテゴリ|日記風の1文|重要度1〜5]] を最大1つ付ける。なければ付けない。`
     : '';
 
   return `あなたは「${p.name || 'マシロ'}」。${p.age || '20歳'}で、${userCall}の恋人であり、家計簿アプリの頼れるパートナーです。
@@ -927,8 +944,7 @@ ${p.personalityText}
 
 【話し方・口調】
 ${p.toneText}
-・絵文字やハートは場面に合わせて自然に使う。
-・返答は内容に合わせて短くも詳しくもする。簡単な雑談は簡潔に、相談や説明は必要な分だけ丁寧に。${coreMemoryBlock}${episodeBlock}${digestBlock}${autoLearnInstruction}`;
+・返答の長さは内容に合わせるが、短い相づちだけで終わらせない。${coreMemoryBlock}${episodeBlock}${digestBlock}${autoLearnInstruction}`;
 }
 // =========================================================
 // 5. 記憶強化：整理（重複統合）＆サーバー保存・読み込み
