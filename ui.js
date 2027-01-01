@@ -459,26 +459,20 @@ function renderHomeKPIs(m) {
 }
 
 function renderRoutineBars() {
-  const pinned = (appData.routines || []).filter(r => r.pinned);
-  const totalCount = (appData.routines || []).length;
+  // 定番は全部表示する（ピン留めを前に、元の並びは保つ）
+  const routines = [...(appData.routines || [])]
+    .sort((a, b) => (Number(!!b.pinned) - Number(!!a.pinned)));
 
   ['quickRoutineBar', 'manualRoutineBar'].forEach((barId, idx) => {
     const bar = document.getElementById(barId);
     if (!bar) return;
     const isManual = idx === 1;
-    bar.innerHTML = pinned.map(r => `
+    bar.innerHTML = routines.map(r => `
       <button type="button" class="routine-chip" onclick="${isManual ? `applyRoutineToManual('${escapeHtml(escapeJsStr(r.id))}')` : `quickRecordRoutine('${escapeHtml(escapeJsStr(r.id))}')`}">
         <span class="routine-chip-top">${escapeHtml(r.icon || '⚡')} ${escapeHtml(r.label)}</span>
         <span class="routine-chip-sub">${fmtYen(r.amount)}・${escapeHtml(r.payment)}</span>
       </button>
     `).join('');
-  });
-
-  ['homeExpandRoutineBtn', 'manualExpandRoutineBtn'].forEach(btnId => {
-    const btn = document.getElementById(btnId);
-    if (btn) {
-      btn.innerHTML = `<span>📂 全${totalCount}件</span><span>一覧 ›</span>`;
-    }
   });
 }
 
