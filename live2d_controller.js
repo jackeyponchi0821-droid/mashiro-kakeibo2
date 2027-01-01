@@ -2,7 +2,14 @@ window.MashiroLive2D = {
   app: null,
   model: null,
   enabled: false,
-  modelUrl: './hiyori_free_t08.model3.json',
+  modelUrl: (typeof location !== 'undefined' && (location.hostname.includes('pages.dev') || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) ? './hibiki/hibiki.model3.json' : './hiyori_free_t08.model3.json', // ひびきは非公開版だけ、公開版はひよりのまま
+  fallbackModelUrl: './hiyori_free_t08.model3.json',
+  _paramStyle: 'camel', // 'camel' = ParamMouthForm型（ひより）、'upper' = PARAM_MOUTH_FORM型（ひびき）
+  _paramIds: {
+    camel: { eyeLSmile:'ParamEyeLSmile', eyeRSmile:'ParamEyeRSmile', browLForm:'ParamBrowLForm', browRForm:'ParamBrowRForm', browLY:'ParamBrowLY', browRY:'ParamBrowRY', browLAngle:'ParamBrowLAngle', browRAngle:'ParamBrowRAngle', mouthForm:'ParamMouthForm', mouthOpen:'ParamMouthOpenY', cheek:'ParamCheek', eyeLOpen:'ParamEyeLOpen', eyeROpen:'ParamEyeROpen', hairFront:'ParamHairFront', hairSide:'ParamHairSide', hairBack:'ParamHairBack', ribbon:'ParamRibbon', skirt:'ParamSkirt' },
+    upper: { browLForm:'PARAM_BROW_L_FORM', browRForm:'PARAM_BROW_R_FORM', browLY:'PARAM_BROW_L_Y', browRY:'PARAM_BROW_R_Y', browLAngle:'PARAM_BROW_L_ANGLE', browRAngle:'PARAM_BROW_R_ANGLE', mouthForm:'PARAM_MOUTH_FORM', mouthOpen:'PARAM_MOUTH_OPEN_Y', cheek:'PARAM_TERE', eyeLOpen:'PARAM_EYE_L_OPEN', eyeROpen:'PARAM_EYE_R_OPEN', hairFront:'PARAM_HAIR_FRONT', hairBack:'PARAM_HAIR_BACK', ribbon:'PARAM_RIBBON' }
+  },
+  _expressionByMood: { normal:'Normal', happy:'f01', shy:'Blushing', love:'Blushing', proud:'f01', panic:'Surprised', worried:'Sad', cry:'Sad' },
 
   // ★ 背景画像（空文字 '' なら透明のまま。画像を入れたら裏に表示）
   backgroundUrl: '',
@@ -74,7 +81,17 @@ window.MashiroLive2D = {
     }
 
     if (!this.model) {
-      this.model = await PIXI.live2d.Live2DModel.from(this.modelUrl);
+      try { if (PIXI.live2d.config) PIXI.live2d.config.sound = false; } catch (e) {}
+      try {
+        this.model = await PIXI.live2d.Live2DModel.from(this.modelUrl);
+      } catch (err) {
+        // 試用モデルが読めないときは、元のひよりに戻す
+        this.model = await PIXI.live2d.Live2DModel.from(this.fallbackModelUrl);
+      }
+      try {
+        const core = this.model.internalModel.coreModel;
+        this._paramStyle = core.getParameterIndex('PARAM_MOUTH_FORM') >= 0 ? 'upper' : 'camel';
+      } catch (e) { this._paramStyle = 'camel'; }
       this.app.stage.addChild(this.model);
       this.fit(wrap, false);
       // 待機モーション（Idle）を再生する。終わるたびに次のIdleが自動で選ばれる
@@ -95,25 +112,25 @@ window.MashiroLive2D = {
           // smooth expression interpolation
           const preset = this._emotionPresets[mood] || this._emotionPresets.normal;
           const lerp=(k,target)=>{ const cur=(k in this._display)?this._display[k]:target; const v=cur+(target-cur)*0.12; this._display[k]=v; return v; };
-          const set=(id,v)=>{ try{core.setParameterValueById(id,v);}catch(e){} };
-          set('ParamEyeLSmile', lerp('eyeLSmile', preset.eyeLSmile));
-          set('ParamEyeRSmile', lerp('eyeRSmile', preset.eyeRSmile));
-          set('ParamBrowLForm', lerp('browL', preset.browLAngle*1.4 + preset.browLY*0.4));
-          set('ParamBrowRForm', lerp('browR', preset.browRAngle*1.4 + preset.browRY*0.4));
-          set('ParamMouthForm', lerp('mouthForm', preset.mouthForm) + tap*0.25);
-          set('ParamCheek', lerp('cheek', preset.cheek));
+          const set=(key,v)=>{ const id=this._paramIds[this._paramStyle][key]; if(!id) return; try{core.setParameterValueById(id,v);}catch(e){} };
+          set('eyeLSmile', lerp('eyeLSmile', preset.eyeLSmile));
+          set('eyeRSmile', lerp('eyeRSmile', preset.eyeRSmile));
+          set('browLForm', lerp('browL', preset.browLAngle*1.4 + preset.browLY*0.4));
+          set('browRForm', lerp('browR', preset.browRAngle*1.4 + preset.browRY*0.4));
+          set('mouthForm', lerp('mouthForm', preset.mouthForm) + tap*0.25);
+          set('cheek', lerp('cheek', preset.cheek));
           // blink every ~3.4s
           const blinkPhase = t % 3.4;
           const blink = blinkPhase < 0.16 ? Math.sin(blinkPhase/0.16*Math.PI) : 0;
           const eyeOpen = Math.max(0.05, 1 - blink - ((mood==='happy'||mood==='love'||mood==='shy')?0.18:0));
-          set('ParamEyeLOpen', eyeOpen); set('ParamEyeROpen', eyeOpen);
+          set('eyeLOpen', eyeOpen); set('eyeROpen', eyeOpen);
           // 頭・体・腕・呼吸・視線はモーションファイル（motion/）が動かすので、ここでは上書きしない。
           // モーションに無い髪・リボン・スカートだけ、そっと揺らす
-          set('ParamHairFront', Math.sin(t*1.8+0.5)*0.7*energy + tap*0.5);
-          set('ParamHairSide', Math.sin(t*1.6)*0.8*energy + tap*0.6);
-          set('ParamHairBack', Math.sin(t*1.35+1.2)*0.8*energy);
-          set('ParamRibbon', Math.sin(t*1.9+0.8)*0.7*energy + tap*0.6);
-          set('ParamSkirt', Math.sin(t*1.4+0.3)*0.55*energy + tap*0.4);
+          set('hairFront', Math.sin(t*1.8+0.5)*0.7*energy + tap*0.5);
+          set('hairSide', Math.sin(t*1.6)*0.8*energy + tap*0.6);
+          set('hairBack', Math.sin(t*1.35+1.2)*0.8*energy);
+          set('ribbon', Math.sin(t*1.9+0.8)*0.7*energy + tap*0.6);
+          set('skirt', Math.sin(t*1.4+0.3)*0.55*energy + tap*0.4);
         } catch (e) {}
       });
 
@@ -143,20 +160,33 @@ window.MashiroLive2D = {
     if (!core) return;
 
     const p = this._emotionPresets[this._currentMood] || this._emotionPresets.normal;
-    const setParam = (id, val) => {
+    const setParam = (key, val) => {
+      const id = this._paramIds[this._paramStyle][key];
+      if (!id) return;
       try {
         core.setParameterValueById(id, val);
       } catch (e) {}
     };
 
-    setParam('ParamEyeLSmile', p.eyeLSmile);
-    setParam('ParamEyeRSmile', p.eyeRSmile);
-    setParam('ParamBrowLY', p.browLY);
-    setParam('ParamBrowRY', p.browRY);
-    setParam('ParamBrowLAngle', p.browLAngle);
-    setParam('ParamBrowRAngle', p.browRAngle);
-    setParam('ParamMouthForm', p.mouthForm);
-    setParam('ParamCheek', p.cheek);
+    setParam('eyeLSmile', p.eyeLSmile);
+    setParam('eyeRSmile', p.eyeRSmile);
+    setParam('browLY', p.browLY);
+    setParam('browRY', p.browRY);
+    setParam('browLAngle', p.browLAngle);
+    setParam('browRAngle', p.browRAngle);
+    setParam('mouthForm', p.mouthForm);
+    setParam('cheek', p.cheek);
+
+    // 表情ファイルがあるモデル（ひびき）は、感情に合わせて表情も切り替える
+    if (typeof this.model.expression === 'function') {
+      const name = this._expressionByMood[this._currentMood];
+      if (name) {
+        try {
+          const r = this.model.expression(name);
+          if (r && typeof r.catch === 'function') r.catch(() => {});
+        } catch (e) {}
+      }
+    }
   },
 
   // 指定グループのモーションを再生する（終わったら待機モーションに戻る）
@@ -180,9 +210,15 @@ window.MashiroLive2D = {
 
   // フリックの向きと開始位置から、再生するモーションを選ぶ
   flickMotionGroup(dx, dy, startedOnBody) {
-    if (Math.abs(dy) >= Math.abs(dx) && dy > 0) return 'FlickDown';
-    if (startedOnBody) return 'Flick@Body';
-    return 'Flick';
+    let group = 'Flick';
+    if (Math.abs(dy) >= Math.abs(dx) && dy > 0) group = 'FlickDown';
+    else if (startedOnBody) group = 'Flick@Body';
+    // そのグループが無いモデル（ひびき等）は Flick に寄せる
+    try {
+      const defs = this.model.internalModel.motionManager.definitions;
+      if (defs && !defs[group] && defs['Flick']) return 'Flick';
+    } catch (e) {}
+    return group;
   },
 
   // セリフの長さ（文字数）に合わせて口パク
@@ -210,7 +246,7 @@ window.MashiroLive2D = {
 
       const openVal = Math.abs(Math.sin(elapsed * 0.004)) * 0.9;
       try {
-        this.model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', openVal);
+        this.model.internalModel.coreModel.setParameterValueById(this._paramIds[this._paramStyle].mouthOpen, openVal);
       } catch (e) {}
 
       this._lipSyncRaf = requestAnimationFrame(updateMouth);
@@ -226,7 +262,7 @@ window.MashiroLive2D = {
     }
     if (this.model && this.model.internalModel) {
       try {
-        this.model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', 0);
+        this.model.internalModel.coreModel.setParameterValueById(this._paramIds[this._paramStyle].mouthOpen, 0);
       } catch (e) {}
     }
   },
