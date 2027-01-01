@@ -371,10 +371,23 @@ async function pruneProtectedImageCache(keepPaths) {
 let protectedImagePreloadRunning = false;
 let protectedImagePreloadPending = false;
 // 起動後・衣装変更後に裏側で先読みする。表示はブロックせず、失敗は黙って諦める。
+const PROTECTED_IMAGE_CACHE_EPOCH_KEY = 'mashiro_protected_cache_epoch';
+const PROTECTED_IMAGE_CACHE_EPOCH = '2027010113';
+// 画質の悪い版が端末内キャッシュに残っていた場合に備え、版が変わったら
+// 一度だけキャッシュを捨ててサーバーの高画質版を取り直す。
+async function ensureProtectedImageCacheEpoch() {
+  try {
+    if (localStorage.getItem(PROTECTED_IMAGE_CACHE_EPOCH_KEY) === PROTECTED_IMAGE_CACHE_EPOCH) return;
+    const keys = await protectedImageStoreKeys();
+    await Promise.all(keys.map((key) => invalidateProtectedImageCache(key)));
+    localStorage.setItem(PROTECTED_IMAGE_CACHE_EPOCH_KEY, PROTECTED_IMAGE_CACHE_EPOCH);
+  } catch (e) {}
+}
 async function preloadCurrentProtectedImages() {
   if (protectedImagePreloadRunning) { protectedImagePreloadPending = true; return; }
   protectedImagePreloadRunning = true;
   try {
+    await ensureProtectedImageCacheEpoch();
     const paths = getCurrentProtectedImagePaths();
     const hydrated = await hydrateProtectedImageCache(paths);
     await pruneProtectedImageCache(paths);
@@ -453,11 +466,18 @@ function getPreferredCostumeImage(costumeId, mood, localMap) {
   if (!path) return localSrc;
   if (protectedImageReady[path]) return protectedImageReady[path];
   // 合言葉で高画質版を取得できたら、表示中なら差し替える。失敗時は端末内画像のまま。
+  // 表情が切り替わっていても、スロット・着せ替え一覧は高画質版で描き直す。
   fetchProtectedImageBlobUrl(path).then(() => {
-    if (typeof currentMood !== 'undefined' && currentMood === mood &&
+    const activeCos = (typeof getActiveCostume === 'function') ? getActiveCostume() : null;
+    if (activeCos && activeCos.id === costumeId &&
+        typeof currentMood !== 'undefined' && currentMood === mood &&
         typeof setMashiroMoodAndSpeech === 'function') {
       setMashiroMoodAndSpeech(mood, '', { skipChat: true });
     }
+    if (typeof renderExportTab === 'function' &&
+        document.getElementById('mashiroImgSlots')) renderExportTab();
+    if (typeof renderDressupModalContent === 'function' &&
+        document.getElementById('dressupCostumeGrid')) renderDressupModalContent();
   }).catch(() => {});
   return localSrc;
 }

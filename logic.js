@@ -2487,14 +2487,31 @@ async function uploadAllImagesToServer() {
       tasks.push({ kind: 'background', name: 'current', src: bg,
         label: '背景画像', path: 'images/backgrounds/current.svg' });
     }
-    if (!tasks.length) {
-      setProg('置ける画像が見つからなかったよ');
-      showToast('置ける画像がなかったよ');
+    // サーバーに高画質版がある画像は、端末内の圧縮版で上書きしない。
+    // 既にサーバー登録済み（組み込み・登録簿）の分は対象から外す。
+    const alreadyRemote = tasks.filter((t) => {
+      if (t.kind === 'costume' && typeof getProtectedImagePathForCostume === 'function') {
+        return Boolean(getProtectedImagePathForCostume(t.costumeId, t.mood));
+      }
+      if (t.kind === 'background' && typeof loadRemoteImageRegistry === 'function') {
+        return Boolean(loadRemoteImageRegistry().backgrounds[t.name]);
+      }
+      return false;
+    });
+    const uploadTasks = tasks.filter((t) => !alreadyRemote.includes(t));
+    if (alreadyRemote.length) {
+      setProg(`サーバーに高画質版がある ${alreadyRemote.length} 枚は上書きせず、そのままにするよ♡`);
+    }
+    if (!uploadTasks.length) {
+      setProg(alreadyRemote.length
+        ? '全部サーバーに高画質版があるから、上書きはしなかったよ♡'
+        : '置ける画像が見つからなかったよ');
+      showToast(alreadyRemote.length ? '☁️ 高画質版をそのままにしたよっ♡' : '置ける画像がなかったよ');
       return;
     }
     let done = 0, ok = 0, failed = 0;
-    setProg(`0 / ${tasks.length} 枚…`);
-    for (const t of tasks) {
+    setProg(`0 / ${uploadTasks.length} 枚…`);
+    for (const t of uploadTasks) {
       try {
         const converted = await dataUrlToHighQualitySvg(t.src);
         await uploadProtectedImage(t.path, converted.svg);
@@ -2505,9 +2522,9 @@ async function uploadAllImagesToServer() {
         failed++;
       }
       done++;
-      setProg(`${done} / ${tasks.length} 枚（成功 ${ok} 枚${failed ? `・失敗 ${failed} 枚` : ''}）… ${t.label}`);
+      setProg(`${done} / ${uploadTasks.length} 枚（成功 ${ok} 枚${failed ? `・失敗 ${failed} 枚` : ''}）… ${t.label}`);
     }
-    if (tasks.some(t => t.kind === 'background')) {
+    if (uploadTasks.some(t => t.kind === 'background')) {
       setMashiroRemoteBackground('current');
       refreshRemoteBackgroundSelect();
     }
@@ -2515,7 +2532,7 @@ async function uploadAllImagesToServer() {
     if (typeof setMashiroMoodAndSpeech === 'function') {
       setMashiroMoodAndSpeech(currentMood || 'normal', '', { skipChat: true });
     }
-    setProg(`おわり♡ ${tasks.length} 枚中 ${ok} 枚をサーバーに置いたよ${failed ? `（失敗 ${failed} 枚）` : ''}`);
+    setProg(`おわり♡ ${uploadTasks.length} 枚中 ${ok} 枚をサーバーに置いたよ${failed ? `（失敗 ${failed} 枚）` : ''}`);
     showToast(failed
       ? `☁️ ${ok}枚置けたよ（失敗 ${failed}枚）`
       : `☁️ 全部で${ok}枚、サーバーに置いたよっ♡`);

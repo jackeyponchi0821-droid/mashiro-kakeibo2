@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2027.01.01-12</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2027.01.01-13</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="onMonthSelectChange(this)"></select>
@@ -535,12 +535,12 @@
         <span id="lastBackupStatusBadge" style="font-size:11px;color:var(--text-sub);font-weight:700;"></span>
       </h2>
       <p class="help-note-line">⚠️ 読込・復元は今のデータを上書きします。</p>
+      <p id="syncStatusText" style="font-size:12px;color:var(--text-sub);font-weight:700;margin:0 0 10px 0;">☁️ 最終同期：まだ同期していません</p>
       <p id="fullBackupDescText" class="help-detail" style="font-size:12px;color:var(--text-sub);margin:0 0 10px 0;">
         家計簿・マシロの記憶・人格設定・衣装画像をJSONファイルで丸ごと保存・復元できます。
       </p>
       <p class="help-detail" style="font-size:12px;color:var(--text-sub);margin:0 0 10px 0;">
         ☁️ GitHubの非公開リポジトリにデータを保存して、別の端末でも同じ家計簿を使えます。
-        <span id="syncStatusText" style="display:block;margin-top:4px;font-weight:700;"></span>
       </p>
       <input type="url" id="syncWorkerUrlInput" class="input" placeholder="同期用WorkerのURL" style="width:100%;margin-bottom:6px;">
       <input type="password" id="syncTokenInput" class="input" placeholder="同期用の合言葉" style="width:100%;margin-bottom:10px;">
@@ -1350,14 +1350,14 @@ document.addEventListener('pointerdown', (e) => {
   }
 });
 </script>
-<script src="data.js?v=2027010103"></script>
+<script src="data.js?v=2027010113"></script>
 <script src="memory.js?v=2026123105"></script>
 <script src="dialogue.js?v=202612431"></script>
 <script src="mashiro.js?v=2027010110"></script>
 <script src="tickle.js?v=202612431"></script>
-<script src="logic.js?v=2027010110"></script>
-<script src="ui_mashiro.js?v=2027010103"></script>
-<script src="ui.js?v=2027010112"></script>
+<script src="logic.js?v=2027010113"></script>
+<script src="ui_mashiro.js?v=2027010113"></script>
+<script src="ui.js?v=2027010113"></script>
 <script src="live2d_controller.js?v=2027010110"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 </body>

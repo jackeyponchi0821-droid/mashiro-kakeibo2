@@ -656,8 +656,12 @@ function renderDressupModalContent() {
     cosGrid.innerHTML = list.map(cos => {
       const isActive = cos.id === appData.activeCostumeId;
       const imgs = getCostumeImages(cos.id);
-      const thumbSrc = imgs.normal || Object.values(imgs).find(v => v) || '';
-      const isValidImg = thumbSrc && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(thumbSrc);
+      const thumbSrc = (typeof getPreferredCostumeImage === 'function')
+        ? getPreferredCostumeImage(cos.id, 'normal', imgs)
+        : (imgs.normal || Object.values(imgs).find(v => v) || '');
+      const isValidImg = thumbSrc && (typeof isDisplayableImageSrc === 'function'
+        ? isDisplayableImageSrc(thumbSrc)
+        : /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(thumbSrc));
       const moodKeys = typeof MOOD_META !== 'undefined' ? Object.keys(MOOD_META) : [];
       const setCount = moodKeys.filter(k => imgs[k] && imgs[k].length > 0).length;
       const jsId = escapeHtml(escapeJsStr(cos.id));
@@ -842,7 +846,7 @@ function handleMashiroImageUpload(moodKey, event) {
     const img = new Image();
     img.onload = async () => {
       const canvas = document.createElement('canvas');
-      const maxSide = 1000;
+      const maxSide = 1440;
       let w = img.width;
       let h = img.height;
       if (w > maxSide || h > maxSide) {
@@ -856,10 +860,10 @@ function handleMashiroImageUpload(moodKey, event) {
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
 
-      const webpData = canvas.toDataURL('image/webp', 0.85);
+      const webpData = canvas.toDataURL('image/webp', 0.90);
       const finalData = webpData.startsWith('data:image/webp')
         ? webpData
-        : canvas.toDataURL('image/jpeg', 0.85);
+        : canvas.toDataURL('image/jpeg', 0.90);
 
       const currentMap = { ...getEmptyImagesMap(), ...getCostumeImages(targetStorageId) };
       currentMap[moodKey] = finalData;

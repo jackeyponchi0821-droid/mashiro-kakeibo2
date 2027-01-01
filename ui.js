@@ -2484,7 +2484,7 @@ async function renderExportTab() {
   const backupBadge = document.getElementById('lastBackupStatusBadge');
   if (backupBadge && typeof getLastBackupDate === 'function') {
     const lastIso = getLastBackupDate();
-    backupBadge.textContent = lastIso ? `前回保存：${lastIso}` : '未保存';
+    backupBadge.textContent = lastIso ? `前回バックアップ：${lastIso}` : '前回バックアップ：未保存';
   }
 
   if (typeof renderMashiroPersonaAndMemoryUi === 'function') {
@@ -2504,8 +2504,12 @@ async function renderExportTab() {
   const objPos = (typeof FACE_POS_MAP !== 'undefined' && FACE_POS_MAP[activeCos.facePos]) || 'center 15%';
 
   slotGrid.innerHTML = Object.entries(MOOD_META).map(([moodKey, meta]) => {
-    const imgSrc = activeImgs[moodKey];
-    const isValidImg = imgSrc && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(imgSrc);
+    const imgSrc = (typeof getPreferredCostumeImage === 'function')
+      ? getPreferredCostumeImage(activeCos.id, moodKey, activeImgs)
+      : activeImgs[moodKey];
+    const isValidImg = imgSrc && (typeof isDisplayableImageSrc === 'function'
+      ? isDisplayableImageSrc(imgSrc)
+      : /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(imgSrc));
     return `
       <div class="img-slot">
         <div class="img-slot-preview">
