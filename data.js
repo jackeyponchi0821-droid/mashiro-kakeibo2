@@ -190,9 +190,19 @@ function registerRemoteBackgroundImage(name, path) {
   saveRemoteImageRegistry(reg);
   return reg;
 }
+// 同期URLの正規化。保存済みの値は書き換えず、使う時にそろえる。
+// 末尾の /sync や / 、https:// の付け忘れがあっても通信できるようにする。
+function normalizeSyncWorkerUrl(raw) {
+  let url = String(raw || '').trim();
+  if (!url) return '';
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  url = url.replace(/\/+$/, '');
+  url = url.replace(/\/(sync|image|memory)$/i, '');
+  return url.replace(/\/+$/, '');
+}
 function getSyncWorkerBase() {
-  const saved = (localStorage.getItem('mashiro_sync_worker_url') || '').trim();
-  return (saved || 'https://mashiro-sync.jackey-ponchi-0821.workers.dev').replace(/\/$/, '');
+  const saved = normalizeSyncWorkerUrl(localStorage.getItem('mashiro_sync_worker_url') || '');
+  return saved || 'https://mashiro-sync.jackey-ponchi-0821.workers.dev';
 }
 // 画像ファイルを高画質WebP（幅1440程度・品質0.90）へ変換し、SVG埋め込みテキストにする
 function fileToHighQualitySvg(file) {

@@ -1919,8 +1919,16 @@ function clearSyncDirtyIfUnchanged(token) {
   if (getSyncDirtyToken() === token) clearSyncDirty();
 }
 function reportSyncError(err, manual) {
-  const msg = (err && err.message) ? err.message : String(err || '同期に失敗したよ');
-  setSyncStatus('⚠️ 同期に失敗したよ：' + msg);
+  let msg = (err && err.message) ? err.message : String(err || '同期に失敗したよ');
+  // Failed to fetch は電波・通信の一時的な失敗。英語のまま出さず言い換える
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+    msg = 'ネットワークに接続できませんでした（電波の良い場所でもう一度開いてみてね）';
+  }
+  const last = localStorage.getItem(SYNC_AT_KEY);
+  const lastText = last
+    ? '（最終同期：' + new Date(last).toLocaleString('ja-JP') + '）'
+    : '（まだ同期できていません）';
+  setSyncStatus('⚠️ 同期に失敗したよ：' + msg + lastText);
   const now = Date.now();
   if (manual || now - lastAutoSyncErrorToastAt > 60000) {
     lastAutoSyncErrorToastAt = now;
@@ -2004,9 +2012,12 @@ function getSyncConfig() {
   const tokenEl = document.getElementById('syncTokenInput');
   const proxyUrl = (urlEl && urlEl.value.trim()) || localStorage.getItem('mashiro_sync_worker_url') || '';
   const clientToken = (tokenEl && tokenEl.value.trim()) || localStorage.getItem('mashiro_sync_token') || '';
-  if (proxyUrl) localStorage.setItem('mashiro_sync_worker_url', String(proxyUrl).replace(/\/$/, ''));
+  if (proxyUrl) localStorage.setItem('mashiro_sync_worker_url', String(proxyUrl).trim());
   if (clientToken) localStorage.setItem('mashiro_sync_token', String(clientToken));
-  return { proxyUrl: String(proxyUrl || '').replace(/\/$/, ''), clientToken: String(clientToken || '') };
+  const normalized = (typeof normalizeSyncWorkerUrl === 'function')
+    ? normalizeSyncWorkerUrl(proxyUrl)
+    : String(proxyUrl || '').replace(/\/$/, '');
+  return { proxyUrl: normalized, clientToken: String(clientToken || '') };
 }
 
 function initSyncSettingsUi() {
@@ -2027,11 +2038,21 @@ function setSyncStatus(text) {
 async function syncFetch(method, bodyObj) {
   const { proxyUrl, clientToken } = getSyncConfig();
   if (!proxyUrl || !clientToken) throw new Error('同期用のURLと合言葉を先に入れてね');
-  const res = await fetch(proxyUrl + '/sync', {
+  const doFetch = () => fetch(proxyUrl + '/sync', {
     method,
     headers: { 'Content-Type': 'application/json', 'X-Sync-Token': clientToken },
     body: bodyObj ? JSON.stringify(bodyObj) : undefined
   });
+  let res;
+  try {
+    res = await doFetch();
+  } catch (err) {
+    // 一時的な通信失敗（Failed to fetch）は、読み取り（GET）だけ1回だけ
+    // 少し待ってやり直す。保存（PUT）は二重送信を避けるためやり直さない。
+    if (method !== 'GET') throw err;
+    await new Promise(r => setTimeout(r, 1500));
+    res = await doFetch();
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || ('同期に失敗したよ (' + res.status + ')'));
   return data;
