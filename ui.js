@@ -270,7 +270,8 @@ function switchAnalyticsView(view) {
     trend: ['an-pill-trend', 'analyticsTrend'],
     card: ['an-pill-card', 'analyticsCard'],
     stores: ['an-pill-stores', 'analyticsStores'],
-    items: ['an-pill-items', 'analyticsItems']
+    items: ['an-pill-items', 'analyticsItems'],
+    pastmonths: ['an-pill-pastmonths', 'analyticsPastMonths']
   };
   Object.entries(map).forEach(([k, [pillId, boxId]]) => {
     document.getElementById(pillId)?.classList.toggle('active', k === view);
@@ -284,10 +285,18 @@ function renderMonthSelector() {
   const sel = document.getElementById('monthSelect');
   if (!sel) return;
   const keys = Object.keys(appData.months).sort().reverse();
-  sel.innerHTML = keys.map(k => {
+  // ヘッダーの月選択は直近12か月だけ表示する（データ自体は消さない）。
+  // 古い月を表示中は、その月も選択肢に含めて選択状態が分かるようにする。
+  const shown = keys.slice(0, 12);
+  if (appData.currentMonth && keys.includes(appData.currentMonth) && !shown.includes(appData.currentMonth)) {
+    shown.push(appData.currentMonth);
+  }
+  sel.innerHTML = shown.map(k => {
     const [y, m] = k.split('-');
     return `<option value="${k}" ${k === appData.currentMonth ? 'selected' : ''}>${y}年${Number(m)}月</option>`;
-  }).join('') + '<option value="__new_month__">＋ 新しい月を作る</option>';
+  }).join('')
+    + (keys.length > 12 ? '<option value="__older_months__">もっと前の月を見る ›</option>' : '')
+    + '<option value="__new_month__">＋ 新しい月を作る</option>';
 }
 
 function onMonthSelectChange(sel) {
@@ -296,7 +305,44 @@ function onMonthSelectChange(sel) {
     openNewMonthModal();
     return;
   }
+  if (sel.value === '__older_months__') {
+    sel.value = appData.currentMonth;
+    switchTab('analytics');
+    switchAnalyticsView('pastmonths');
+    return;
+  }
   switchMonth(sel.value);
+}
+
+function renderPastMonthList() {
+  const box = document.getElementById('pastMonthList');
+  if (!box) return;
+  const keys = Object.keys(appData.months).sort().reverse();
+  if (keys.length === 0) {
+    box.innerHTML = '<div style="font-size:12.5px;color:var(--text-sub);padding:10px 2px;">表示できる月がありません</div>';
+    return;
+  }
+  box.innerHTML = keys.map((k, idx) => {
+    const [y, m] = k.split('-');
+    const metrics = (typeof calcMonthMetrics === 'function') ? calcMonthMetrics(k) : null;
+    const total = metrics ? fmtYen(metrics.totalExpenseConfirmed) : '';
+    const count = metrics && Array.isArray(metrics.transactions) ? `${metrics.transactions.length}件` : '';
+    const isCurrent = k === appData.currentMonth;
+    const rangeLabel = idx < 12 ? '直近12か月' : 'それ以前';
+    return `<button type="button" onclick="openPastMonth('${k}')" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;margin-bottom:7px;border:1.5px solid var(--pink-200);border-radius:14px;background:${isCurrent ? 'var(--pink-50)' : 'var(--card)'};font-family:inherit;cursor:pointer;text-align:left;">
+      <span>
+        <span style="display:block;font-size:14px;font-weight:800;color:var(--text);">${y}年${Number(m)}月${isCurrent ? ' <span style="font-size:10.5px;color:var(--pink-600);">表示中</span>' : ''}</span>
+        <span style="display:block;font-size:11px;color:var(--text-sub);margin-top:2px;">${rangeLabel}${count ? `・支出 ${count}` : ''}</span>
+      </span>
+      <span style="font-size:13.5px;font-weight:800;color:var(--pink-600);white-space:nowrap;">${total} ›</span>
+    </button>`;
+  }).join('');
+}
+
+function openPastMonth(monthKey) {
+  if (!appData.months[monthKey]) return;
+  switchMonth(monthKey);
+  switchTab('home');
 }
 
 function openQuickManualInput() {
@@ -1988,6 +2034,7 @@ function renderAnalyticsAll() {
   renderMonthlyTrendView();
   renderStoreRanking(m);
   renderItemDictionary();
+  renderPastMonthList();
 }
 
 function setBreakdownViewMode(mode) {

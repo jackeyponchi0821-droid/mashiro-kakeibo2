@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2027.01.01-11</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2027.01.01-12</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="onMonthSelectChange(this)"></select>
@@ -406,6 +406,7 @@
       <button class="sub-pill" id="an-pill-card" onclick="switchAnalyticsView('card')">💳 クレカ明細照合</button>
       <button class="sub-pill" id="an-pill-stores" onclick="switchAnalyticsView('stores')">🏪 お店別ランキング</button>
       <button class="sub-pill" id="an-pill-items" onclick="switchAnalyticsView('items')">👑 よく買う商品＆最安値メモ</button>
+      <button class="sub-pill" id="an-pill-pastmonths" onclick="switchAnalyticsView('pastmonths')">🗂️ 過去の月</button>
     </div>
 
     <div id="analyticsCharts">
@@ -513,6 +514,16 @@
           <input type="text" id="itemSearchInput" class="input" placeholder="🔍 商品名で検索（例：豚、お茶、ティッシュ）" oninput="renderItemDictionary()">
         </div>
         <div id="itemDictionaryList"></div>
+      </div>
+    </div>
+
+    <div id="analyticsPastMonths" style="display:none;">
+      <div class="card">
+        <h2 class="card-title"><span>🗂️ 過去の月</span></h2>
+        <div style="font-size:11.5px;color:var(--text-sub);margin-bottom:10px;line-height:1.5;">
+          上の月選択には直近12か月だけ表示されます。ここではすべての月を開けます。月をタップするとその月に切り替わります。
+        </div>
+        <div id="pastMonthList"></div>
       </div>
     </div>
   </section>
@@ -1346,7 +1357,7 @@ document.addEventListener('pointerdown', (e) => {
 <script src="tickle.js?v=202612431"></script>
 <script src="logic.js?v=2027010110"></script>
 <script src="ui_mashiro.js?v=2027010103"></script>
-<script src="ui.js?v=2027010111"></script>
+<script src="ui.js?v=2027010112"></script>
 <script src="live2d_controller.js?v=2027010110"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 </body>
