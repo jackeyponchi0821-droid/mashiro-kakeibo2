@@ -1595,7 +1595,7 @@ function getBackupReminderLines(now = new Date()) {
 
   if (daysSince >= 14 || day >= 28) {
     return [
-      { mood: 'proud', text: 'だいきくん、大事な家計簿データと衣装を守りたいから、そろそろ「📊 抽出」タブからバックアップ保存しておこっかっ💾♡' }
+      { mood: 'proud', text: 'だいきくん、大事な家計簿データと衣装を守りたいから、そろそろ「⚙️ 設定」タブからバックアップ保存しておこっかっ💾♡' }
     ];
   }
   return [];
@@ -2056,7 +2056,7 @@ async function sendUserCustomChat() {
   if (text && /^(?:\/?apikey\s*clear|APIキー削除)$/i.test(text)) {
     setMashiroApiKey('');
     appendLineChatMessage('user', '（旧APIキーを削除する）');
-    setMashiroMoodAndSpeech('normal', 'ブラウザ内の旧APIキーを削除したよ。新しい接続設定は「抽出」タブで登録してねっ♪');
+    setMashiroMoodAndSpeech('normal', 'ブラウザ内の旧APIキーを削除したよ。新しい接続設定は「設定」タブで登録してねっ♪');
     return;
   }
   if (text && /^(?:AIza|AQ\.)[0-9A-Za-z.\-_]{20,}$/i.test(text)) {

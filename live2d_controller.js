@@ -522,19 +522,22 @@ window.MashiroLive2D = {
 
   async setEnabled(on) {
     const card = document.getElementById('mashiroRoomCard');
-    const btn = document.getElementById('chatToggleLive2DBtn');
 
     if (on) {
       try {
-        if (btn) btn.textContent = '⏳ 読み込み中';
+        updateRenderModeSwitch('live2d', true);
         await loadMashiroLive2DLibs();
         const ok = await this.init();
-        if (!ok) return false;
+        if (!ok) {
+          localStorage.setItem('mashiro_render_mode', 'image');
+          updateRenderModeSwitch('image');
+          return false;
+        }
         this.enabled = true;
         if (this.app) this.app.start();
         this.setEmotion(this._currentMood);
         if (card) card.classList.add('live2d-mode');
-        if (btn) btn.textContent = '🖼️ イラスト';
+        updateRenderModeSwitch('live2d');
         localStorage.setItem('mashiro_render_mode', 'live2d');
 
         const zoomModal = document.getElementById('mashiroZoomModal');
@@ -545,6 +548,8 @@ window.MashiroLive2D = {
         }
         return true;
       } catch (err) {
+        localStorage.setItem('mashiro_render_mode', 'image');
+        updateRenderModeSwitch('image');
         alert('Live2D読み込みエラー: ' + (err && err.message ? err.message : err));
         console.error(err);
         return false;
@@ -554,7 +559,7 @@ window.MashiroLive2D = {
       this.stopLipSync();
       if (this.app) this.app.stop();
       if (card) card.classList.remove('live2d-mode');
-      if (btn) btn.textContent = '🎭 Live2D';
+      updateRenderModeSwitch('image');
       localStorage.setItem('mashiro_render_mode', 'image');
       this.attachToChat();
       return true;
@@ -568,6 +573,30 @@ window.MashiroLive2D = {
 
 function toggleMashiroLive2D() {
   window.MashiroLive2D.toggle();
+}
+
+function updateRenderModeSwitch(mode, loading = false) {
+  const imageBtn = document.getElementById('renderModeImageBtn');
+  const live2dBtn = document.getElementById('renderModeLive2DBtn');
+  if (imageBtn) imageBtn.classList.toggle('active', mode === 'image');
+  if (live2dBtn) {
+    live2dBtn.classList.toggle('active', mode === 'live2d');
+    live2dBtn.textContent = loading ? '⏳ Live2D' : 'Live2D';
+  }
+}
+
+function setMashiroRenderMode(mode) {
+  if (mode === 'live2d') {
+    if (window.MashiroLive2D.enabled) { updateRenderModeSwitch('live2d'); return; }
+    window.MashiroLive2D.setEnabled(true);
+  } else {
+    if (!window.MashiroLive2D.enabled) {
+      localStorage.setItem('mashiro_render_mode', 'image');
+      updateRenderModeSwitch('image');
+      return;
+    }
+    window.MashiroLive2D.setEnabled(false);
+  }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -590,7 +619,10 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   if (localStorage.getItem('mashiro_render_mode') === 'live2d') {
+    updateRenderModeSwitch('live2d');
     window.MashiroLive2D.setEnabled(true);
+  } else {
+    updateRenderModeSwitch('image');
   }
 });
 

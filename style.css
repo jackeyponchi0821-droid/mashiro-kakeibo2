@@ -1753,8 +1753,42 @@ body.chat-tab-locked .app-header {
   z-index: 50 !important;
   pointer-events: auto !important;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   gap: 6px;
+}
+
+.render-mode-switch {
+  display: flex;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid var(--pink-300);
+  border-radius: 999px;
+  padding: 2px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+.render-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.render-mode-btn.active {
+  background: var(--pink-500);
+  color: #fff;
+}
+.stage-more-anchor { position: relative; }
+.stage-more-btn { font-weight: 900; line-height: 1; }
+.chat-popup-menu.stage-more-menu {
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform-origin: top right;
+  min-width: 140px;
 }
 
 #tab-chat .stage-zoom-btn {
@@ -2001,8 +2035,8 @@ body.chat-tab-locked:has(#mashiroRoomCard.chat-ui-hidden) .app-header {
   display: none !important;
 }
 
-#mashiroRoomCard.chat-ui-hidden #chatToggleUiBtn {
-  opacity: 0.6;
+#mashiroRoomCard.chat-ui-hidden .stage-floating-btns {
+  opacity: 0.9;
 }
 
 /* ===== ワイプボタンが押せない問題の修正（最前面＆上部バーの下に配置） ===== */
@@ -2181,3 +2215,71 @@ html[data-theme="stealth"] .bottom-nav, body.stealth-mode .bottom-nav {
 .fixed-row.is-paid { opacity:.72; }
 .fixed-empty { text-align:center; color:var(--text-sub); font-size:12.5px; padding:14px; }
 @media (max-width:420px){ .fixed-summary-grid .val{font-size:14px;} }
+
+/* ===== v2027.01.01-09 UI改善 ===== */
+.receipt-text-input {
+  min-height: 0;
+  height: 76px;
+  overflow-y: auto;
+}
+.home-add-expense-btn {
+  position: fixed;
+  right: 16px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 55;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: none;
+  background: var(--pink-500);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+.home-add-expense-btn:active { transform: scale(0.95); }
+body.stealth-mode .home-add-expense-btn,
+[data-theme="stealth"] .home-add-expense-btn {
+  background: #475569;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.help-detail { display: none !important; }
+.help-detail.open { display: block !important; }
+.help-note-line {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-sub);
+  margin: 0 0 8px 0;
+  line-height: 1.5;
+}
+.help-toggle-btn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--pink-300);
+  background: var(--card);
+  color: var(--pink-600);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.help-toggle-btn.open {
+  background: var(--pink-500);
+  color: #fff;
+}
+body.stealth-mode .help-toggle-btn,
+[data-theme="stealth"] .help-toggle-btn {
+  border-color: #cbd5e1;
+  color: #475569;
+}
+body.stealth-mode .help-toggle-btn.open,
+[data-theme="stealth"] .help-toggle-btn.open {
+  background: #475569;
+  color: #fff;
+}

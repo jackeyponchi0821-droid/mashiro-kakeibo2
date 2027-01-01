@@ -1156,7 +1156,7 @@ async function compressImageFileForOcr(file, maxSide = 1800, quality = 0.90) {
 async function requestVisionOcrFromProxy(promptText, imagePayloads) {
   const proxyUrl = typeof getMashiroAiProxyUrl === 'function' ? getMashiroAiProxyUrl() : '';
   if (!proxyUrl) {
-    throw new Error('「📊 抽出」タブの「🤖 マシロ AI 接続設定」でURLを先に登録してください');
+    throw new Error('「⚙️ 設定」タブの「🤖 マシロ AI 接続設定」でURLを先に登録してください');
   }
 
   const provider = typeof getMashiroAiProvider === 'function' ? getMashiroAiProvider() : 'auto';

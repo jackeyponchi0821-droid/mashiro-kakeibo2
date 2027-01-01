@@ -287,7 +287,32 @@ function renderMonthSelector() {
   sel.innerHTML = keys.map(k => {
     const [y, m] = k.split('-');
     return `<option value="${k}" ${k === appData.currentMonth ? 'selected' : ''}>${y}年${Number(m)}月</option>`;
-  }).join('');
+  }).join('') + '<option value="__new_month__">＋ 新しい月を作る</option>';
+}
+
+function onMonthSelectChange(sel) {
+  if (sel.value === '__new_month__') {
+    sel.value = appData.currentMonth;
+    openNewMonthModal();
+    return;
+  }
+  switchMonth(sel.value);
+}
+
+function openQuickManualInput() {
+  switchTab('input');
+  switchInputMode('manual');
+  setTimeout(() => {
+    let priceInput = document.querySelector('#manualItemsContainer .man-it-price');
+    if (!priceInput) {
+      addManualItemRow();
+      priceInput = document.querySelector('#manualItemsContainer .man-it-price');
+    }
+    if (priceInput) {
+      priceInput.focus();
+      priceInput.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, 80);
 }
 
 function switchMonth(monthKey) {
