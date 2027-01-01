@@ -76,6 +76,8 @@ window.MashiroLive2D = {
       this.model = await PIXI.live2d.Live2DModel.from(this.modelUrl);
       this.app.stage.addChild(this.model);
       this.fit(wrap, false);
+      // 待機モーション（Idle）を再生する。終わるたびに次のIdleが自動で選ばれる
+      try { this.model.motion('Idle'); } catch (e) {}
 
       // 毎フレームの描画直前に現在の表情を維持する
       this.app.ticker.add(() => {
@@ -104,24 +106,13 @@ window.MashiroLive2D = {
           const blink = blinkPhase < 0.16 ? Math.sin(blinkPhase/0.16*Math.PI) : 0;
           const eyeOpen = Math.max(0.05, 1 - blink - ((mood==='happy'||mood==='love'||mood==='shy')?0.18:0));
           set('ParamEyeLOpen', eyeOpen); set('ParamEyeROpen', eyeOpen);
-          // breathing + sway (head/body/hair/ribbon/skirt)
-          set('ParamBreath', 0.5 + Math.sin(t*2.1*energy)*0.5);
-          set('ParamAngleX', Math.sin(t*0.9)*7*energy + tap*6);
-          set('ParamAngleY', Math.sin(t*1.25+0.6)*4.5*energy + tap*5);
-          set('ParamAngleZ', Math.sin(t*0.75)*6*energy + tap*7);
-          set('ParamBodyAngleX', Math.sin(t*0.65+0.4)*5*energy);
-          set('ParamBodyAngleY', Math.sin(t*1.05)*3*energy + tap*4);
-          set('ParamBodyAngleZ', Math.sin(t*0.8)*5.5*energy + tap*6);
-          set('ParamEyeBallX', Math.sin(t*0.45)*0.55);
-          set('ParamEyeBallY', Math.sin(t*0.6+1)*0.3);
+          // 頭・体・腕・呼吸・視線はモーションファイル（motion/）が動かすので、ここでは上書きしない。
+          // モーションに無い髪・リボン・スカートだけ、そっと揺らす
           set('ParamHairFront', Math.sin(t*1.8+0.5)*0.7*energy + tap*0.5);
           set('ParamHairSide', Math.sin(t*1.6)*0.8*energy + tap*0.6);
           set('ParamHairBack', Math.sin(t*1.35+1.2)*0.8*energy);
-          set('ParamHairAhoge', Math.sin(t*2.4)*0.9*energy + tap*0.8);
           set('ParamRibbon', Math.sin(t*1.9+0.8)*0.7*energy + tap*0.6);
           set('ParamSkirt', Math.sin(t*1.4+0.3)*0.55*energy + tap*0.4);
-          set('ParamArmLA', Math.sin(t*1.1)*0.35*energy + tap*0.5);
-          set('ParamArmRA', Math.sin(t*1.1+Math.PI)*0.35*energy - tap*0.5);
         } catch (e) {}
       });
 
@@ -169,6 +160,15 @@ window.MashiroLive2D = {
 
   reactTap() {
     this._tapReactStart = performance.now();
+    // タップ用モーションを再生する（終わったら待機モーションに戻る）
+    if (this.enabled && this.model && typeof this.model.motion === 'function') {
+      try {
+        const priority = (window.PIXI && PIXI.live2d && PIXI.live2d.MotionPriority)
+          ? PIXI.live2d.MotionPriority.FORCE : 3;
+        const p = this.model.motion('Tap', undefined, priority);
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    }
   },
 
   // セリフの長さ（文字数）に合わせて口パク
