@@ -34,6 +34,7 @@ window.MashiroLive2D = {
   _lipSyncRaf: null,
   _currentMood: 'normal',
   _tapReactStart: 0,
+  _lastFlickAt: 0,
   _baseScale: 1,
   _display: {},
 
@@ -158,17 +159,30 @@ window.MashiroLive2D = {
     setParam('ParamCheek', p.cheek);
   },
 
+  // 指定グループのモーションを再生する（終わったら待機モーションに戻る）
+  playMotion(group) {
+    if (!this.enabled || !this.model || typeof this.model.motion !== 'function') return false;
+    try {
+      const priority = (window.PIXI && PIXI.live2d && PIXI.live2d.MotionPriority)
+        ? PIXI.live2d.MotionPriority.FORCE : 3;
+      const p = this.model.motion(group, undefined, priority);
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+      return true;
+    } catch (e) { return false; }
+  },
+
   reactTap() {
     this._tapReactStart = performance.now();
-    // タップ用モーションを再生する（終わったら待機モーションに戻る）
-    if (this.enabled && this.model && typeof this.model.motion === 'function') {
-      try {
-        const priority = (window.PIXI && PIXI.live2d && PIXI.live2d.MotionPriority)
-          ? PIXI.live2d.MotionPriority.FORCE : 3;
-        const p = this.model.motion('Tap', undefined, priority);
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch (e) {}
-    }
+    // フリック直後のタップ判定では、フリックモーションを上書きしない
+    if (this._lastFlickAt && performance.now() - this._lastFlickAt < 700) return;
+    this.playMotion('Tap');
+  },
+
+  // フリックの向きと開始位置から、再生するモーションを選ぶ
+  flickMotionGroup(dx, dy, startedOnBody) {
+    if (Math.abs(dy) >= Math.abs(dx) && dy > 0) return 'FlickDown';
+    if (startedOnBody) return 'Flick@Body';
+    return 'Flick';
   },
 
   // セリフの長さ（文字数）に合わせて口パク
@@ -305,6 +319,7 @@ window.MashiroLive2D = {
       if (!isInLive2DArea(e.target)) return;
 
       if (e.touches.length === 2) {
+        this._touchState.flickStart = null;
         this._touchState.active = true;
         this._touchState.startDist = getDist(e.touches[0], e.touches[1]);
         this._touchState.startZoom = this.userZoom;
@@ -313,13 +328,25 @@ window.MashiroLive2D = {
         this._touchState.startMidY = mid.y;
         this._touchState.startUserX = this.userX;
         this._touchState.startUserY = this.userY;
-      } else if (e.touches.length === 1 && !isZoomModalOpen()) {
-        const now = Date.now();
-        if (now - this._touchState.lastTapTime < 280) {
-          this.resetTransform();
-          this._touchState.lastTapTime = 0;
-        } else {
-          this._touchState.lastTapTime = now;
+      } else if (e.touches.length === 1) {
+        // フリック判定用に開始位置を覚える（下半分から始めたら体へのフリック扱い）
+        const touch = e.touches[0];
+        const container = this.getCurrentContainer();
+        const rect = container ? container.getBoundingClientRect() : null;
+        this._touchState.flickStart = {
+          x: touch.clientX,
+          y: touch.clientY,
+          t: performance.now(),
+          onBody: Boolean(rect && touch.clientY > rect.top + rect.height * 0.55)
+        };
+        if (!isZoomModalOpen()) {
+          const now = Date.now();
+          if (now - this._touchState.lastTapTime < 280) {
+            this.resetTransform();
+            this._touchState.lastTapTime = 0;
+          } else {
+            this._touchState.lastTapTime = now;
+          }
         }
       }
     };
@@ -344,6 +371,21 @@ window.MashiroLive2D = {
         if (this._touchState.active) this.saveTransform();
         this._touchState.active = false;
       }
+      // 1本指フリック判定：速く・大きく払ったらフリックモーションを再生する
+      const start = this._touchState.flickStart;
+      if (e.type === 'touchend' && start && e.touches.length === 0 && e.changedTouches.length === 1) {
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - start.x;
+        const dy = touch.clientY - start.y;
+        const dt = performance.now() - start.t;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= 60 && dt <= 600 && dist / Math.max(dt, 1) >= 0.25) {
+          this._lastFlickAt = performance.now();
+          this._tapReactStart = performance.now();
+          this.playMotion(this.flickMotionGroup(dx, dy, start.onBody));
+        }
+      }
+      if (e.touches.length === 0) this._touchState.flickStart = null;
     };
 
     window.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
