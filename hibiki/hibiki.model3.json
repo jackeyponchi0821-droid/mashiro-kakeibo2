@@ -1,0 +1,68 @@
+{
+	"Version": 3,
+	"FileReferences": {
+		"Moc": "hibiki.moc3",
+		"Textures": [
+			"texture_00.png"
+		],
+		"Physics": "hibiki.physics3.json",
+		"DisplayInfo": "hibiki.cdi3.json",
+		"Expressions": [
+			{
+				"Name": "Angry",
+				"File": "Angry.exp3.json"
+			},
+			{
+				"Name": "Blushing",
+				"File": "Blushing.exp3.json"
+			},
+			{
+				"Name": "f01",
+				"File": "f01.exp3.json"
+			},
+			{
+				"Name": "Normal",
+				"File": "Normal.exp3.json"
+			},
+			{
+				"Name": "Sad",
+				"File": "Sad.exp3.json"
+			},
+			{
+				"Name": "Surprised",
+				"File": "Surprised.exp3.json"
+			}
+		],
+		"Motions": {
+			"Idle": [
+				{
+					"File": "hibiki_01.motion3.json"
+				},
+				{
+					"File": "hibiki_02.motion3.json"
+				},
+				{
+					"File": "hibiki_05.motion3.json"
+				}
+			],
+			"Flick": [
+				{
+					"File": "hibiki_03.motion3.json"
+				}
+			],
+			"Tap": [
+				{
+					"File": "hibiki_04.motion3.json"
+				}
+			]
+		}
+	},
+	"Groups": [
+		{
+			"Target": "Parameter",
+			"Name": "EyeBlink",
+			"Ids": []
+		}
+	],
+	"HitAreas": []
+}
