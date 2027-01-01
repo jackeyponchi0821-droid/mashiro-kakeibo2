@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2027010109">
+<link rel="stylesheet" href="style.css?v=2027010110">
 <style>
   #mashiroZoomInner.ui-hidden #mashiroTickleSideZones,
   #mashiroZoomInner.ui-hidden #mashiroTickleLeftZones,
@@ -63,7 +63,7 @@
   <div class="header-title">
     <span id="headerTitleIcon">🎀</span>
     <span style="display:flex;flex-direction:column;line-height:1.1;"><span id="headerTitleText">マシロ家計簿 DX</span>
-    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2027.01.01-09</span></span>
+    <span id="appVersionBadge" style="font-size:9px;font-weight:700;color:var(--text-sub);display:block;line-height:1;">v2027.01.01-10</span></span>
   </div>
   <div class="header-controls">
     <select id="monthSelect" class="month-select" onchange="onMonthSelectChange(this)"></select>
@@ -351,6 +351,53 @@
       </p>
       <div id="fixedCostList"></div>
     </div>
+
+    <div class="card">
+      <h2 class="card-title">
+        <span>💰 今月の収入＆貯蓄・楽天ペイ設定</span>
+        <button class="icon-btn" onclick="saveIncomeSavings()">保存</button>
+      </h2>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">給料（円）</label>
+          <input type="number" inputmode="numeric" id="incSalary" class="input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">賞与（円・残り使えるお金には別枠扱い）</label>
+          <input type="number" inputmode="numeric" id="incBonus" class="input">
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">その他収入（円）</label>
+          <input type="number" inputmode="numeric" id="incOther" class="input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">紀陽銀行 貯蓄額（円）</label>
+          <input type="number" inputmode="numeric" id="savKiyo" class="input">
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">NISA 貯蓄実績（円）</label>
+          <input type="number" inputmode="numeric" id="savNisa" class="input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">🎯 楽天ペイ 満額(目標プール)（円）</label>
+          <input type="number" inputmode="numeric" id="fixedRakutenTarget" class="input" onchange="updateRakutenTargetPool(this.value)">
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">🔄 楽天ペイ 前月繰越額（円）</label>
+          <input type="number" inputmode="numeric" id="fixedRakutenCarryover" class="input" onchange="updateRakutenCarryover(this.value)">
+        </div>
+        <div class="form-group">
+          <label class="form-label">⚡ 楽天ペイ クレカチャージ額（円）</label>
+          <input type="number" inputmode="numeric" id="fixedRakutenCharge" class="input" onchange="updateRakutenCharge(this.value)">
+        </div>
+      </div>
+    </div>
   </section>
 
   <section id="tab-analytics" class="tab-page">
@@ -473,53 +520,6 @@
   </section>
 
   <section id="tab-export" class="tab-page">
-    <div class="card">
-      <h2 class="card-title">
-        <span>💰 今月の収入＆貯蓄・楽天ペイ設定</span>
-        <button class="icon-btn" onclick="saveIncomeSavings()">保存</button>
-      </h2>
-      <div class="form-row-2">
-        <div class="form-group">
-          <label class="form-label">給料（円）</label>
-          <input type="number" inputmode="numeric" id="incSalary" class="input">
-        </div>
-        <div class="form-group">
-          <label class="form-label">賞与（円・残り使えるお金には別枠扱い）</label>
-          <input type="number" inputmode="numeric" id="incBonus" class="input">
-        </div>
-      </div>
-      <div class="form-row-2">
-        <div class="form-group">
-          <label class="form-label">その他収入（円）</label>
-          <input type="number" inputmode="numeric" id="incOther" class="input">
-        </div>
-        <div class="form-group">
-          <label class="form-label">紀陽銀行 貯蓄額（円）</label>
-          <input type="number" inputmode="numeric" id="savKiyo" class="input">
-        </div>
-      </div>
-      <div class="form-row-2">
-        <div class="form-group">
-          <label class="form-label">NISA 貯蓄実績（円）</label>
-          <input type="number" inputmode="numeric" id="savNisa" class="input">
-        </div>
-        <div class="form-group">
-          <label class="form-label">🎯 楽天ペイ 満額(目標プール)（円）</label>
-          <input type="number" inputmode="numeric" id="fixedRakutenTarget" class="input" onchange="updateRakutenTargetPool(this.value)">
-        </div>
-      </div>
-      <div class="form-row-2">
-        <div class="form-group">
-          <label class="form-label">🔄 楽天ペイ 前月繰越額（円）</label>
-          <input type="number" inputmode="numeric" id="fixedRakutenCarryover" class="input" onchange="updateRakutenCarryover(this.value)">
-        </div>
-        <div class="form-group">
-          <label class="form-label">⚡ 楽天ペイ クレカチャージ額（円）</label>
-          <input type="number" inputmode="numeric" id="fixedRakutenCharge" class="input" onchange="updateRakutenCharge(this.value)">
-        </div>
-      </div>
-    </div>
-
     <div class="card">
       <h2 class="card-title">
         <span>💾 全データバックアップ＆復元</span>
@@ -1344,12 +1344,12 @@ document.addEventListener('pointerdown', (e) => {
 <script src="data.js?v=2027010103"></script>
 <script src="memory.js?v=2026123105"></script>
 <script src="dialogue.js?v=202612431"></script>
-<script src="mashiro.js?v=2027010109"></script>
+<script src="mashiro.js?v=2027010110"></script>
 <script src="tickle.js?v=202612431"></script>
-<script src="logic.js?v=2027010109"></script>
+<script src="logic.js?v=2027010110"></script>
 <script src="ui_mashiro.js?v=2027010103"></script>
-<script src="ui.js?v=2027010109"></script>
-<script src="live2d_controller.js?v=2027010109"></script>
+<script src="ui.js?v=2027010110"></script>
+<script src="live2d_controller.js?v=2027010110"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 </body>
 </html>

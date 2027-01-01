@@ -992,19 +992,16 @@ body.chat-tab-locked .line-room-card {
 
 .routine-bar-wrap {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 7px;
 }
 .quick-bar-scroll {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
 }
-.quick-bar-scroll::-webkit-scrollbar { display: none; }
 .routine-chip {
   flex-shrink: 0;
   background: linear-gradient(135deg, var(--card), var(--pink-50));
@@ -1564,10 +1561,9 @@ canvas { width: 100%; max-width: 100%; display: block; }
 
 .sub-pills {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 12px;
-  overflow-x: auto;
-  padding-bottom: 2px;
 }
 .sub-pill {
   padding: 6px 12px;
