@@ -2,7 +2,7 @@ window.MashiroLive2D = {
   app: null,
   model: null,
   enabled: false,
-  modelUrl: (typeof location !== 'undefined' && (location.hostname.includes('pages.dev') || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) ? './hibiki/hibiki.model3.json' : './hiyori_free_t08.model3.json', // ひびきは非公開版だけ、公開版はひよりのまま
+  modelUrl: './hiyori_free_t08.model3.json', // ひびき試用後、本人の希望でひよりに戻した（hibiki/ のファイルは残してある）
   fallbackModelUrl: './hiyori_free_t08.model3.json',
   _paramStyle: 'camel', // 'camel' = ParamMouthForm型（ひより）、'upper' = PARAM_MOUTH_FORM型（ひびき）
   _paramIds: {
